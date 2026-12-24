@@ -489,7 +489,7 @@ var CAR_SPECS=[
   sound:{pitch:1.1,mix:[0.8,0.55,0.5,0.3,0.5],growl:2.5,openMul:1.12,vol:1.02,lope:12,lopeAmt:0.4,popPitch:1.08,popVol:0.95,intakeF:1.12}},
  {id:'merc',name:'1990 Mercedes 190E Evo II',desc:'DTM homologation special',len:4.63,axis:'z',color:0x2c2f33,css:'#2c2f33',
   power:0.98,topKmh:256,grip:1.08,wheelR:0.34,spoiler:'wing',stripe:false,rally:false,profile:1,
-  eye:{x:0.35,y:1.16,z:-0.34}, /* interior camera exactly like BMW (user order) */
+  eye:{x:0.35,y:1.16,z:-0.22}, /* Mercedes camera a bit forward from seat (user order) */
   tune:'High-rev four-cylinder scream',
   sound:{pitch:1.3,mix:[0.78,0.42,0.6,0.4,0.4],growl:2.4,openMul:1.22,vol:0.98,lope:15,lopeAmt:0.3,popPitch:1.32,popVol:1.0,intakeF:1.3}},
 
