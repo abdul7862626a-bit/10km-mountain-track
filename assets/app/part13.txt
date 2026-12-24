@@ -489,7 +489,7 @@ var CAR_SPECS=[
   sound:{pitch:1.1,mix:[0.8,0.55,0.5,0.3,0.5],growl:2.5,openMul:1.12,vol:1.02,lope:12,lopeAmt:0.4,popPitch:1.08,popVol:0.95,intakeF:1.12}},
  {id:'merc',name:'1990 Mercedes 190E Evo II',desc:'DTM homologation special',len:4.63,axis:'z',color:0x2c2f33,css:'#2c2f33',
   power:0.98,topKmh:256,grip:1.08,wheelR:0.34,spoiler:'wing',stripe:false,rally:false,profile:1,
-  eye:{x:0.35,y:1.24,z:-0.04}, /* Mercedes cockpit eye well forward + up: seatback (front ~z:-0.2, top ~y:1.04) stays behind/below the camera and cannot fill the lower screen */
+  eye:{x:0.35,y:1.12,z:-0.28}, /* Mercedes cockpit eye like BMW (1.16,-0.34): ~0.75m behind its wheel centre (z:0.47), low enough that the full wheel + dash frame the shot; driver headrest is pruned below so the seat never comes in the middle of the camera */
   tune:'High-rev four-cylinder scream',
   sound:{pitch:1.3,mix:[0.78,0.42,0.6,0.4,0.4],growl:2.4,openMul:1.22,vol:0.98,lope:15,lopeAmt:0.3,popPitch:1.32,popVol:1.0,intakeF:1.3}},
 
@@ -953,6 +953,30 @@ function meshTag(o){
 function setupRealBMW(model){ /* generic: every car's OWN tyres/steering/lever/lights/exhaust */
   var bodyG=model.bodyG,spec=model.spec,meshes=[];
   model.realG.traverse(function(o){if(o.isMesh)meshes.push(o);});
+  if(spec.id==='merc'){
+    /* Mercedes interior is ONE merged mesh: the rear-view mirror (+stalk)
+       and the driver headrest have no named mesh to drop. Prune them by
+       measured zone (bodyG metres, verified on the GLB: mirror 58 tris
+       |x|<0.16,y>1.14,z 0.34..0.52; driver headrest 26 tris
+       x 0.12..0.47,y 0.94..1.16,z -0.42..-0.20). Without this the mirror
+       hangs in the windshield and the seat/headrest sits right in the
+       middle of the cockpit camera. Passenger seat stays. */
+    var mercRest=[];
+    meshes.filter(function(o){return /interior/.test(meshTag(o));}).forEach(function(o){
+      var baked;try{baked=bakeMeshTo(o,bodyG);}catch(e){return;}
+      var pp=splitGeoBy(baked.geometry,function(x,y,z){
+        var mirror=Math.abs(x)<0.16&&y>1.14&&z>0.34&&z<0.52;
+        var headrest=x>0.12&&x<0.47&&y>0.94&&y<1.16&&z>-0.42&&z<-0.20;
+        return (mirror||headrest)?null:'rest';
+      });
+      bodyG.remove(baked);
+      if(pp.rest){var rm=new THREE.Mesh(pp.rest,baked.material);
+        rm.name=baked.name;rm.castShadow=true;rm.frustumCulled=false;
+        bodyG.add(rm);mercRest.push(rm);}
+    });
+    if(mercRest.length)meshes=meshes.filter(function(o){
+      return !/interior/.test(meshTag(o));}).concat(mercRest);
+  }
   /* CLEAR GLASS: front/side/rear windows near-invisible so the outside
      is clearly visible from inside; lights glass excluded */
   meshes.forEach(function(o){
