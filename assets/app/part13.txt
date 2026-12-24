@@ -477,7 +477,7 @@ var PROFILES=[
  {body:[[-2.2,0.4],[-2.26,0.95],[-2.12,1.06],[-0.9,1.08],[0.65,1.04],[1.62,0.95],[2.24,0.8],[2.32,0.5],[2.28,0.34],[1.35,0.26],[-1.45,0.26]],
   cabin:[[-1.72,1.02],[-1.42,1.5],[-0.45,1.57],[0.55,1.54],[1.22,1.06],[0.55,1.0],[-1.0,1.0]]}
 ];
-/* 3 cars — real downloaded GLB models in assets/models/, loaded below;
+/* 2 cars — real downloaded GLB models in assets/models/, loaded below;
    the procedural shape is only a stand-in while a model downloads.
    eye = driver eye in car-local metres (x+ = driver's left, z+ = nose),
    tuned per interior. flip turns a model whose nose faces -z. */
@@ -487,15 +487,9 @@ var CAR_SPECS=[
   eye:{x:0.35,y:1.16,z:-0.34},
   tune:'Raspy straight-six, sharp top end',
   sound:{pitch:1.1,mix:[0.8,0.55,0.5,0.3,0.5],growl:2.5,openMul:1.12,vol:1.02,lope:12,lopeAmt:0.4,popPitch:1.08,popVol:0.95,intakeF:1.12}},
- {id:'altima',name:'2007 Nissan Altima 2.5 SE',desc:'Everyday sedan',len:4.82,axis:'x',color:0x8a9299,css:'#8a9299',
-  power:0.88,topKmh:232,grip:0.96,wheelR:0.35,spoiler:'lip',stripe:false,rally:false,profile:1,
-  eye:{x:0.36,y:1.19,z:-0.16} /* BMW-like: eye ahead of seat/head, wheel framed */,steerHint:{x:0.34,y:0.80,z:0.44,r:0.19},
-  tune:'Smooth, quiet four-cylinder hum',
-  sound:{pitch:1.04,mix:[0.74,0.46,0.48,0.3,0.42],growl:2.0,openMul:0.92,vol:0.88,lope:13,lopeAmt:0.25,popPitch:0.92,popVol:0.65,intakeF:0.9}},
-
  {id:'merc',name:'1990 Mercedes 190E Evo II',desc:'DTM homologation special',len:4.63,axis:'z',color:0x2c2f33,css:'#2c2f33',
   power:0.98,topKmh:256,grip:1.08,wheelR:0.34,spoiler:'wing',stripe:false,rally:false,profile:1,
-  eye:{x:0.36,y:1.20,z:-0.28},
+  eye:{x:0.35,y:1.16,z:-0.34}, /* interior camera exactly like BMW (user order) */
   tune:'High-rev four-cylinder scream',
   sound:{pitch:1.3,mix:[0.78,0.42,0.6,0.4,0.4],growl:2.4,openMul:1.22,vol:0.98,lope:15,lopeAmt:0.3,popPitch:1.32,popVol:1.0,intakeF:1.3}},
 
@@ -827,7 +821,7 @@ var realTemplates={};
 function normalizeRealModel(scene,spec){
   /* NO mirrors at all (user order): drop every named mirror mesh/group
      from the template so player + traffic clones never show side/top
-     mirrors in interior or exterior. Bones named Mirror (Altima) are
+     mirrors in interior or exterior. Bones named Mirror are
      kept — its mirror geometry is pruned by zone in setupRealBMW. */
   var mirrorKill=[];
   scene.traverse(function(o){
@@ -901,7 +895,7 @@ function bakeMeshTo(mesh,parent){
   var m=new THREE.Matrix4().copy(parent.matrixWorld).invert().multiply(mesh.matrixWorld);
   var geo=dequantGeo(mesh.geometry);
   if(mesh.isSkinnedMesh&&mesh.skeleton&&geo.attributes.skinIndex){
-    /* bake skinning (Altima/Charger07 wheels+interior are skinned) */
+    /* bake skinning (skinned wheels+interior) */
     mesh.skeleton.update();
     var si=geo.attributes.skinIndex,sw=geo.attributes.skinWeight,posA=geo.attributes.position;
     var v=new THREE.Vector3(),tv=new THREE.Vector3(),acc=new THREE.Vector3();
@@ -951,42 +945,14 @@ function splitGeoBy(geo,keyFn){
   return out;
 }
 var EXHAUST_TIPS={ /* fallback tips [x,y] x+ = driver left, only if no exhaust mesh found */
-  bmw:[[0.5,0.3],[0.63,0.3]],altima:[[-0.55,0.3]],merc:[[0.48,0.3]]};
+  bmw:[[0.5,0.3],[0.63,0.3]],merc:[[0.48,0.3]]};
 function meshTag(o){
   var mats=Array.isArray(o.material)?o.material:(o.material?[o.material]:[]);
   return ((o.name||'')+' '+mats.map(function(m){return m?m.name||'':'';}).join(' ')).toLowerCase();
 }
-/* Altima mirrors are merged into door/chassis/interior meshes (no named
-   mirror mesh): cut the exact mirror clusters by zone. Measured on the
-   baked model: side mirrors |x|0.89-1.02,y0.94-1.08,z0.63-0.76;
-   rear mirror |x|<0.14,y1.20-1.35,z0.37-0.54. Glass materials are
-   never cut, so the windshield stays whole. */
-function pruneAltimaMirrors(meshes,parent){
-  var kept=[];
-  meshes.forEach(function(o){
-    var mn=((o.material&&o.material.name)||'').toLowerCase();
-    if(/glass|window/.test(mn)||!/door_f|chassis|clamped/.test((o.name||'').toLowerCase())){
-      kept.push(o);return;
-    }
-    var baked;try{baked=bakeMeshTo(o,parent);}catch(e){kept.push(o);return;}
-    var pp=splitGeoBy(baked.geometry,function(x,y,z){
-      var side=Math.abs(x)>0.85&&y>0.88&&y<1.14&&z>0.50&&z<0.90;
-      var rear=Math.abs(x)<0.15&&y>1.18&&y<1.36&&z>0.35&&z<0.58;
-      return (side||rear)?null:'keep';
-    });
-    parent.remove(baked);
-    if(pp.keep){
-      var rm=new THREE.Mesh(pp.keep,baked.material);
-      rm.name=baked.name;rm.castShadow=true;rm.frustumCulled=false;
-      parent.add(rm);kept.push(rm);
-    }
-  });
-  return kept;
-}
 function setupRealBMW(model){ /* generic: every car's OWN tyres/steering/lever/lights/exhaust */
   var bodyG=model.bodyG,spec=model.spec,meshes=[];
   model.realG.traverse(function(o){if(o.isMesh)meshes.push(o);});
-  if(spec.id==='altima')meshes=pruneAltimaMirrors(meshes,bodyG);
   /* CLEAR GLASS: front/side/rear windows near-invisible so the outside
      is clearly visible from inside; lights glass excluded */
   meshes.forEach(function(o){
@@ -1483,10 +1449,6 @@ function buildTrafficCar(spec){
       loadRealTemplate(spec).then(function(tpl){
         var clone=THREE.SkeletonUtils.clone(tpl);
         root.add(clone);fb.visible=false;out.realG=clone;
-        if(spec.id==='altima'){
-          var cms=[];clone.traverse(function(o){if(o.isMesh)cms.push(o);});
-          pruneAltimaMirrors(cms,root);
-        }
         root.traverse(function(o){if(o.isMesh)o.castShadow=false;}); /* traffic: no shadow pass cost */
       }).catch(function(){out._realLoading=false;});
     };
@@ -1551,10 +1513,10 @@ function addVehicle(model,kind,specIdx,dir,cruiseKmh){
   traffic.push(v);return v;
 }
 CAR_SPECS.forEach(function(spec,idx){
-  addVehicle(buildTrafficCar(spec),'model',idx,idx%3===2?-1:1,72+((idx*13)%34));
+  addVehicle(buildTrafficCar(spec),'model',idx,idx%2===1?-1:1,72+((idx*13)%34));
 });
 /* the two white old-model cars, extra traffic */
-addVehicle(buildTrafficCar(CAR_SPECS[2]),'white',2,1,68);
+addVehicle(buildTrafficCar(CAR_SPECS[1]),'white',1,1,68);
 addVehicle(buildTrafficCar(CAR_SPECS[0]),'white',0,-1,64);
 [{color:0xb8bcc0,profile:1},{color:0x3a5a8c,profile:0},{color:0x7a2a2a,profile:2}]
 .forEach(function(g,k){

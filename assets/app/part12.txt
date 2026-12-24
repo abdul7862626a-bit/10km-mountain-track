@@ -459,7 +459,7 @@ three/build/three.module.js:
    *)
 */
 
-;window.__modelParts={"altima": 47, "bmw": 60, "merc": 35};
+;window.__modelParts={"bmw": 60, "merc": 35};
 
 (function(){function boot(){ /* world build deferred past page load */
 "use strict";
