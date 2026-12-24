@@ -813,8 +813,21 @@ var MODES=[
  {name:'SPORT',  vol:1.06,pops:0.95,echo:0,open:1480},
  {name:'SPORT+', vol:1.38,pops:1.6, echo:0, open:2150}];
 var audio=null;
+function unlockAudio(){
+  initAudio();
+  if(!audio)return;
+  var ctx=audio.ctx;
+  if(ctx.state!=='running'&&ctx.resume)ctx.resume().catch(function(){});
+  try{var b=ctx.createBuffer(1,1,ctx.sampleRate),s=ctx.createBufferSource();
+    s.buffer=b;s.connect(ctx.destination);s.start(0);}catch(e){}
+  if(state.sound)audio.master.gain.value=0.75;
+}
+['pointerdown','touchend','click','keydown'].forEach(function(ev){
+  window.addEventListener(ev,unlockAudio,{capture:true,passive:true});});
+document.addEventListener('visibilitychange',function(){
+  if(!document.hidden&&audio&&audio.ctx.state!=='running')audio.ctx.resume().catch(function(){});});
 function initAudio(){
-  if(audio)return;
+  if(audio){if(audio.ctx.state!=='running'&&audio.ctx.resume)audio.ctx.resume().catch(function(){});return;}
   var AC=window.AudioContext||window.webkitAudioContext;
   if(!AC)return;
   try{
@@ -826,7 +839,7 @@ function initAudio(){
     var presence=ctx.createBiquadFilter();presence.type='peaking';
     presence.frequency.value=2600;presence.Q.value=0.7;presence.gain.value=3.5;
     presence.connect(comp);
-    var master=ctx.createGain();master.gain.value=state.sound?0.52:0;
+    var master=ctx.createGain();master.gain.value=state.sound?0.75:0;
     master.connect(presence);
     /* DRY OPEN AIR: no echo/reverb send anywhere — the old delay made
        the muscle/Dodge sound like a closed room. echoWet stays at 0. */
@@ -1280,7 +1293,7 @@ function toggleSound(){
   state.sound=!state.sound;
   $('soundVal').textContent=state.sound?'ON':'OFF';
   initAudio();
-  if(audio)audio.master.gain.value=state.sound?0.52:0;
+  if(audio)audio.master.gain.value=state.sound?0.75:0;
 }
 /* sidebar pause menu: opening pauses the drive, Resume starts it again */
 function openMenu(){
@@ -1303,6 +1316,11 @@ $('resumeBtn').addEventListener('click',function(){
 });
 $('menuCarsBtn').addEventListener('click',changeCar);
 $('menuSoundBtn').addEventListener('click',toggleSound);
+applyQuality(QUALITY,false);
+$('menuQualityBtn').addEventListener('click',function(){
+  var order=['MEDIUM','HIGH','ULTRA'];
+  applyQuality(order[(order.indexOf(QUALITY)+1)%order.length],true);
+});
 $('menuModeBtn').addEventListener('click',function(){initAudio();cycleMode();});
 $('menuCamBtn').addEventListener('click',toggleCamera);
 $('camBtn').addEventListener('click',toggleCamera);
@@ -1647,7 +1665,7 @@ function frame(now){
     /* adaptive resolution: hold 30-60 FPS on phones, sharpen when fast */
     frame._ema=frame._ema?frame._ema*0.95+dt*0.05:dt;window.__fps=Math.round(1/Math.max(frame._ema,0.001));
     if(frame._f%45===0){
-      if(frame._ema>1/42&&pixelRatio>0.45){pixelRatio=Math.max(0.55,pixelRatio-0.08);renderer.setPixelRatio(pixelRatio);renderer.setSize(window.innerWidth,window.innerHeight);}
+      if(frame._ema>1/42&&pixelRatio>QUALITY_PRESETS[QUALITY].floor){pixelRatio=Math.max(QUALITY_PRESETS[QUALITY].floor,pixelRatio-0.08);renderer.setPixelRatio(pixelRatio);renderer.setSize(window.innerWidth,window.innerHeight);}
       else if(frame._ema<1/58&&pixelRatio<PIXEL_MAX){pixelRatio=Math.min(PIXEL_MAX,pixelRatio+0.04);renderer.setPixelRatio(pixelRatio);renderer.setSize(window.innerWidth,window.innerHeight);}
     }
     renderer.render(scene,camera);

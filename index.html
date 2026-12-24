@@ -158,8 +158,6 @@
     background:rgba(8,15,21,.82);border:1px solid rgba(242,179,61,.55);color:#fff;max-width:92vw}
   #toast.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
   #toast small{display:block;font-size:13px;font-weight:700;color:#f2c879;margin-top:3px}
-  @media (max-width:760px){
-    #tripHud{top:calc(168px + env(safe-area-inset-top,0px));font-size:11.5px;padding:6px 12px}}
   #invitePanel{position:fixed;z-index:33;left:10px;top:calc(64px + env(safe-area-inset-top,0px));
     width:min(300px,calc(100vw - 20px));padding:13px 15px;display:none;background:rgba(8,15,21,.92)}
   #invitePanel h2{margin:0 0 4px;font-size:16px}
@@ -183,31 +181,56 @@
   body.prestart #wheelWrap,body.prestart #pedals,body.prestart #dash{display:none}
   #errBox{position:fixed;z-index:60;left:12px;right:12px;top:12px;display:none;padding:12px 16px;
     background:#5c1710;color:#ffe3de;border-radius:8px;font-size:13.5px;line-height:1.5}
-  @media (max-width:760px){
-    #dash{padding:6px 8px 7px;top:calc(56px + env(safe-area-inset-top,0px));gap:6px}
-    #speedo{width:248px;height:99px}
-    #dashSide{min-width:46px}
+  /* Mobile iOS/Android: every HUD element compact, safe-area aware */
+  @media (max-width:900px){
+    #smallBtns{top:calc(6px + env(safe-area-inset-top,0px));left:6px;gap:5px}
+    #smallBtns button{width:34px;height:34px;font-size:13px}
+    #dash{padding:3px 5px 4px;top:calc(6px + env(safe-area-inset-top,0px));right:6px;gap:4px;border-radius:8px}
+    #speedo{width:min(176px,42vw);height:auto;aspect-ratio:2.5}
+    #dashSide{min-width:30px}
     #speedBig{display:none}
     #rpmLine{display:none}
-    #shiftFlash{font-size:9.5px}
-    #speedBig,#gearBig{font-size:31px}
-    #wheelWrap{width:146px;height:146px;left:10px}
-    .pedal{width:62px}
-    #brakeBtn{height:84px}#gasBtn{height:112px}
-    .gearBtn{width:52px;height:52px}
-    #gearNeutralBtn{width:46px;height:46px}
-    #carGrid{grid-template-columns:1fr 1fr;max-height:32vh}
-    .carCard b{font-size:12.5px}
-    #startCard h1{font-size:19px}
-    #startCard p{font-size:12px}
+    #shiftFlash{font-size:8px;min-height:10px;margin-top:0}
+    #gearBig{font-size:22px;min-width:24px}
+    #gearBig small{font-size:7px}
+    #tripHud{top:calc(44px + env(safe-area-inset-top,0px));font-size:10.5px;padding:4px 9px}
+    #wheelWrap{width:min(104px,25vw);height:min(104px,25vw);left:8px;bottom:calc(8px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+    #wheelHint{display:none}
+    #pedals{right:8px;gap:6px;bottom:calc(8px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+    .pedal{width:48px;font-size:17px;border-radius:9px}
+    .pedal small{font-size:7.5px}
+    #brakeBtn{height:62px}#gasBtn{height:84px}
+    #gearBtns{gap:5px}
+    .gearBtn{width:40px;height:40px;font-size:16px}
+    .gearBtn small{font-size:6.5px}
+    #gearNeutralBtn{width:36px;height:36px;font-size:15px}
+    #sideMenu{width:min(250px,78vw);padding-left:12px;padding-right:12px}
+    #sideMenu h2{font-size:16px}#sideMenu .sub{font-size:10.5px;margin-bottom:8px}
+    #sideMenu button{min-height:32px;padding:4px 10px;font-size:12.5px;border-radius:8px}
+    #sideMenu button .val{font-size:10.5px}
+    #carGrid{grid-template-columns:1fr 1fr;max-height:30dvh;gap:7px}
+    .carCard b{font-size:11.5px;padding:5px 7px 0}
+    .carCard span{font-size:9.5px;padding:0 7px}
+    #startCard{padding:9px 10px 8px;width:calc(100vw - 12px)}
+    #startCard h1{font-size:16px}
+    #startCard p{font-size:10.5px;margin:2px 0 6px}
+    .primary{font-size:13px;padding:9px 16px}
     .keys{display:none}
-    #smallBtns button{width:40px;height:40px;font-size:15px}
+    #invitePanel{left:6px;top:calc(46px + env(safe-area-inset-top,0px));padding:9px 10px}
+    #invitePanel h2{font-size:13px}#invitePanel p{font-size:10.5px}
+    #inviteCode{font-size:20px}
+    #customBar{padding:8px 10px}
+    #toast{font-size:clamp(14px,4vw,22px);padding:9px 14px}
+    #finishCard{padding:14px}
   }
   @media (max-height:500px){
-    #wheelWrap{width:118px;height:118px}
-    #gasBtn{height:92px}#brakeBtn{height:72px}
-    .gearBtn{width:46px;height:46px}
-    #gearNeutralBtn{width:42px;height:42px}
+    #wheelWrap{width:min(92px,24vh);height:min(92px,24vh)}
+    #gasBtn{height:72px}#brakeBtn{height:54px}
+    .gearBtn{width:36px;height:36px}
+    #gearNeutralBtn{width:33px;height:33px}
+    #speedo{width:min(150px,36vw)}
+    #startCard p{display:none}
+    #carGrid{max-height:42dvh}
   }
 </style>
 </head>
@@ -229,6 +252,7 @@
   <button id="menuCarsBtn" type="button">Change car <span class="val">›</span></button>
   <div class="sect">SETTINGS</div>
   <button id="menuSoundBtn" type="button">Sound <span class="val" id="soundVal">ON</span></button>
+  <button id="menuQualityBtn" type="button">Graphics quality <span class="val" id="qualityVal">HIGH</span></button>
   <button id="menuModeBtn" type="button">Exhaust <span class="val" id="modeVal">SPORT+</span></button>
   <button id="menuCamBtn" type="button">Camera <span class="val" id="camVal">Chase</span></button>
   <button id="menuLightBtn" type="button">Headlights <span class="val" id="lightVal">OFF</span></button>
@@ -325,37 +349,8 @@
   (0,eval)(parts.join(''));
 })();
 </script>
-<style>
-#installBtn{position:fixed;z-index:60;right:12px;bottom:calc(12px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
- display:none;padding:12px 18px;border-radius:999px;border:1px solid #f2b33d;background:#f2b33d;color:#171006;
- font-weight:850;font-size:15px;box-shadow:0 8px 28px rgba(0,0,0,.45)}
-#installHelp{position:fixed;z-index:61;inset:0;display:none;align-items:center;justify-content:center;background:rgba(4,8,12,.72);padding:20px}
-#installHelp .card{max-width:420px;background:#0e1a24;border:1px solid rgba(255,255,255,.25);border-radius:16px;padding:20px;line-height:1.5}
-#installHelp button{margin-top:14px;padding:10px 18px;border-radius:10px;border:1px solid #f2b33d;background:#f2b33d;color:#171006;font-weight:850}
-</style>
-<button id="installBtn" type="button">⬇ Install app</button>
-<div id="installHelp" role="dialog" aria-modal="true"><div class="card">
-<b>Install Mountain Drive</b>
-<p id="installHelpText">On iPhone/iPad: tap the Share button in Safari, then “Add to Home Screen”. On Android: open the browser menu (⋮), then “Install app” / “Add to Home screen”.</p>
-<button id="installHelpClose" type="button">Got it</button></div></div>
 <script>
-(function(){
-  if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}
-  var btn=document.getElementById('installBtn'),help=document.getElementById('installHelp'),deferred=null;
-  var standalone=window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone===true;
-  if(standalone)return;
-  var isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-  window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();deferred=e;btn.style.display='block';});
-  window.addEventListener('appinstalled',function(){btn.style.display='none';deferred=null;});
-  if(isIOS)btn.style.display='block';
-  btn.addEventListener('click',function(){
-    if(deferred){deferred.prompt();deferred.userChoice.then(function(){deferred=null;btn.style.display='none';});}
-    else{help.style.display='flex';}
-  });
-  document.getElementById('installHelpClose').addEventListener('click',function(){help.style.display='none';});
-  help.addEventListener('click',function(e){if(e.target===help)help.style.display='none';});
-  window.__pwa={standalone:standalone,isIOS:isIOS};
-})();
+if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}
 </script>
 </body>
 </html>
