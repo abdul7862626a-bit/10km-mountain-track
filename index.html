@@ -62,6 +62,11 @@
     bottom:calc(14px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
     width:min(520px,calc(100vw - 20px));padding:12px 16px;display:none;background:rgba(8,15,21,.94)}
   #customBar b{font-size:14px}
+  #customDrag{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;
+    display:flex;align-items:center;gap:8px;padding:6px 2px;margin:-4px 0 2px}
+  #customDrag:active{cursor:grabbing}
+  #customDrag .grip{color:#f2b33d;font-size:18px;line-height:1;letter-spacing:2px}
+  #customDrag .hint{margin-left:auto;font-size:11px;color:#8fa6b4;font-weight:700}
   #customBar p{margin:3px 0 9px;font-size:12px;color:#c8d6df}
   #customBar .crow{display:flex;gap:9px;align-items:center}
   #customBar input[type=range]{flex:1;accent-color:#f2b33d;height:34px}
@@ -267,8 +272,8 @@
   <button id="menuResetBtn" type="button">Reset car <span class="val">R</span></button>
 </aside>
 <div class="plate" id="customBar">
-  <b>Customize buttons</b>
-  <p>Drag any button anywhere. Tap one, then set its size.</p>
+  <div id="customDrag" aria-label="Drag to move this panel"><span class="grip">⠿</span><b>Customize buttons</b><span class="hint">⇕ drag panel</span></div>
+  <p>Drag any button anywhere. Tap one, then set its size. Drag this panel by its top bar to reach buttons underneath.</p>
   <div class="crow">
     <span id="customSel">Steering</span>
     <input type="range" id="customSize" min="55" max="175" value="100" aria-label="Button size">

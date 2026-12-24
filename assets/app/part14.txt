@@ -1385,6 +1385,38 @@ CUSTOM.forEach(function(c){
   el.addEventListener('pointerup',endDrag,true);
   el.addEventListener('pointercancel',endDrag,true);
 });
+/* The customize panel itself is draggable by its top bar, so it can be
+   moved up/down/anywhere to reach buttons sitting underneath it. */
+(function(){
+  var bar=$('customBar'),handle=$('customDrag'),dragId=null,offX=0,offY=0;
+  function place(x,y){
+    var r=bar.getBoundingClientRect();
+    x=clamp(x,4,Math.max(4,window.innerWidth-r.width-4));
+    y=clamp(y,4,Math.max(4,window.innerHeight-r.height-4));
+    bar.style.left=x+'px';bar.style.top=y+'px';
+    bar.style.bottom='auto';bar.style.transform='none';
+  }
+  handle.addEventListener('pointerdown',function(e){
+    e.preventDefault();e.stopPropagation();
+    var r=bar.getBoundingClientRect();
+    dragId=e.pointerId;offX=e.clientX-r.left;offY=e.clientY-r.top;
+    place(r.left,r.top);
+    try{handle.setPointerCapture(e.pointerId);}catch(err){}
+  });
+  handle.addEventListener('pointermove',function(e){
+    if(e.pointerId!==dragId)return;
+    e.preventDefault();e.stopPropagation();
+    place(e.clientX-offX,e.clientY-offY);
+  });
+  function end(e){if(e.pointerId===dragId)dragId=null;}
+  handle.addEventListener('pointerup',end);
+  handle.addEventListener('pointercancel',end);
+  window.addEventListener('resize',function(){
+    if(bar.style.display==='block'&&bar.style.left){
+      var r=bar.getBoundingClientRect();place(r.left,r.top);
+    }
+  });
+})();
 $('customSize').addEventListener('input',function(){
   layout[customSel.id].scale=Number(this.value)/100;
   applyLayout(customSel.id);
