@@ -8,7 +8,11 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="icon" href="data:,">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+<link rel="apple-touch-icon" sizes="180x180" href="data:image/png;base64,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">
+<meta name="apple-mobile-web-app-title" content="Mountain Drive">
+<meta name="application-name" content="Mountain Drive">
 <title>Coastal Mountain Drive</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -319,6 +323,38 @@
   var parts=[];
   for(var i=0;i<15;i++){parts.push(await (await fetch('assets/app/part'+i+'.txt')).text());}
   (0,eval)(parts.join(''));
+})();
+</script>
+<style>
+#installBtn{position:fixed;z-index:60;right:12px;bottom:calc(12px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+ display:none;padding:12px 18px;border-radius:999px;border:1px solid #f2b33d;background:#f2b33d;color:#171006;
+ font-weight:850;font-size:15px;box-shadow:0 8px 28px rgba(0,0,0,.45)}
+#installHelp{position:fixed;z-index:61;inset:0;display:none;align-items:center;justify-content:center;background:rgba(4,8,12,.72);padding:20px}
+#installHelp .card{max-width:420px;background:#0e1a24;border:1px solid rgba(255,255,255,.25);border-radius:16px;padding:20px;line-height:1.5}
+#installHelp button{margin-top:14px;padding:10px 18px;border-radius:10px;border:1px solid #f2b33d;background:#f2b33d;color:#171006;font-weight:850}
+</style>
+<button id="installBtn" type="button">⬇ Install app</button>
+<div id="installHelp" role="dialog" aria-modal="true"><div class="card">
+<b>Install Mountain Drive</b>
+<p id="installHelpText">On iPhone/iPad: tap the Share button in Safari, then “Add to Home Screen”. On Android: open the browser menu (⋮), then “Install app” / “Add to Home screen”.</p>
+<button id="installHelpClose" type="button">Got it</button></div></div>
+<script>
+(function(){
+  if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}
+  var btn=document.getElementById('installBtn'),help=document.getElementById('installHelp'),deferred=null;
+  var standalone=window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone===true;
+  if(standalone)return;
+  var isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();deferred=e;btn.style.display='block';});
+  window.addEventListener('appinstalled',function(){btn.style.display='none';deferred=null;});
+  if(isIOS)btn.style.display='block';
+  btn.addEventListener('click',function(){
+    if(deferred){deferred.prompt();deferred.userChoice.then(function(){deferred=null;btn.style.display='none';});}
+    else{help.style.display='flex';}
+  });
+  document.getElementById('installHelpClose').addEventListener('click',function(){help.style.display='none';});
+  help.addEventListener('click',function(e){if(e.target===help)help.style.display='none';});
+  window.__pwa={standalone:standalone,isIOS:isIOS};
 })();
 </script>
 </body>
