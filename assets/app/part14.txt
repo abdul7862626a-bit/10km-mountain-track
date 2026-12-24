@@ -1,6 +1,4 @@
-dFlashT/0.17)%2===0;
-    headSpot.visible=blinkOn;headSpot2.visible=blinkOn;
-    headSpot.intensity=blinkOn?420:0;headSpot2.intensity=blinkOn?420:0;
+ity=blinkOn?420:0;
     var cm=currentCar();
     (cm.realHeadMats||[]).forEach(function(mt){mt.emissiveIntensity=blinkOn?4.2:0.2;});
     if(cm.cones)cm.cones.forEach(function(cn){cn.visible=blinkOn;});
@@ -580,9 +578,9 @@ function placeCar(dt){
       x+d.x*eyeZ+r.x*eyeRight,y+eyeY+eyeZ*gradeHere,z+d.z*eyeZ+r.z*eyeRight);
     var lookPsi=state.psi*0.55+clamp(state.wheelDeg/450,-1,1)*0.1;
     wantLook=new THREE.Vector3(
-      x+Math.sin(c.h-lookPsi)*15+r.x*eyeRight*0.55,y+eyeY-1.35+15*gradeHere*0.85,
+      x+Math.sin(c.h-lookPsi)*15+r.x*eyeRight*0.55,y+eyeY-1.95+15*gradeHere*0.85,
       z+Math.cos(c.h-lookPsi)*15+r.z*eyeRight*0.55);
-    camera.fov=lerp(camera.fov,64+clamp(state.v*0.14,0,8),clamp(dt*3,0,1));
+    camera.fov=lerp(camera.fov,68+clamp(state.v*0.14,0,8),clamp(dt*3,0,1));
     camPos.copy(wantPos);camLook.copy(wantLook);
   }else{ camera.near=0.25;
     /* CLOSE + LOW chase: bonnet runs forward through the frame, windshield
@@ -605,10 +603,11 @@ function placeCar(dt){
     var dh=((c.h-placeCar._camHead+Math.PI*3)%(Math.PI*2))-Math.PI;
     placeCar._camHead+=dh*(1-Math.exp(-Math.max(dt,0.001)*7));
     var cd=dirOf(placeCar._camHead),cr=rightOf(placeCar._camHead);
-    wantPos=new THREE.Vector3(x-cd.x*back-cr.x*0.45,y+camH,z-cd.z*back-cr.z*0.45);
-    wantLook=new THREE.Vector3(x+cd.x*3.2,y+0.72,z+cd.z*3.2);
+    wantPos=new THREE.Vector3(x-cd.x*back-cr.x*0.45,c.y+camH,z-cd.z*back-cr.z*0.45);
+    wantLook=new THREE.Vector3(x+cd.x*3.2,c.y+0.72,z+cd.z*3.2);
     camera.fov=lerp(camera.fov,62,clamp(dt*6,0,1));
-    camPos.copy(wantPos);camLook.copy(wantLook);
+    if(snapCamera||camPos.distanceTo(wantPos)>4){camPos.copy(wantPos);camLook.copy(wantLook);}
+    else{var ck=1-Math.exp(-Math.max(dt,0.001)*22);camPos.lerp(wantPos,ck);camLook.lerp(wantLook,ck);}
     snapCamera=false;
     }
   }
@@ -646,9 +645,9 @@ function animateDriver(model,dt){
     pull=smooth(0.34,0.55,pr)*(1-smooth(0.62,0.82,pr));
   }
   var knobBase=model.leverKnob||{x:0,y:0.94,z:0.15};
-  var knobPos={x:knobBase.x,y:knobBase.y,z:knobBase.z-state.shiftDir*0.09*pull};
+  var knobPos={x:knobBase.x,y:knobBase.y-(model.spec.id==='bmw'?0.085:0.035),z:knobBase.z-state.shiftDir*0.09*pull}; /* BMW hand lower on the lever */
   /* one hand steering, centre-side hand on the lever (pulls on shift) */
-  var leverGrip=0.92;
+  var leverGrip=model.spec.id==='bmw'?0.92:0.98;
   if(S>0)handR={x:lerp(handR.x,knobPos.x,leverGrip),y:lerp(handR.y,knobPos.y,leverGrip),
          z:lerp(handR.z,knobPos.z,leverGrip)};
   else handL={x:lerp(handL.x,knobPos.x,leverGrip),y:lerp(handL.y,knobPos.y,leverGrip),
@@ -670,14 +669,14 @@ function animateDriver(model,dt){
   state._brkP=lerp(state._brkP||0,input.brake?1:0,clamp(dt*12,0,1));
   var clutchP=state.shiftAnimT>0?1:0;
   state._cluP=lerp(state._cluP||0,clutchP,clamp(dt*10,0,1));
-  var footL={x:seatX+0.16,y:0.3-state._cluP*0.02,z:0.58+state._cluP*0.05};
+  var footL={x:seatX+0.16,y:0.34-state._cluP*0.02,z:0.54+state._cluP*0.05};
   var footR=input.brake||state._brkP>0.4
-    ?{x:seatX,y:0.34-state._brkP*0.02,z:0.6+state._brkP*0.05}
-    :{x:seatX-0.16,y:0.3-state._gasP*0.025,z:0.62+state._gasP*0.055};
-  setLimb(dr.thighL,seatX+0.15,0.6,-0.34,seatX+0.17,0.56,0.16);
-  setLimb(dr.shinL,seatX+0.17,0.56,0.16,footL.x,footL.y+0.05,footL.z-0.08);
-  setLimb(dr.thighR,seatX-0.15,0.6,-0.34,seatX-0.16,0.58,0.18);
-  setLimb(dr.shinR,seatX-0.16,0.58,0.18,footR.x,footR.y+0.05,footR.z-0.08);
+    ?{x:seatX,y:0.38-state._brkP*0.02,z:0.56+state._brkP*0.05}
+    :{x:seatX-0.16,y:0.34-state._gasP*0.025,z:0.58+state._gasP*0.055};
+  setLimb(dr.thighL,seatX+0.15,0.62,-0.34,seatX+0.17,0.64,0.14);
+  setLimb(dr.shinL,seatX+0.17,0.64,0.14,footL.x,footL.y+0.05,footL.z-0.08);
+  setLimb(dr.thighR,seatX-0.15,0.62,-0.34,seatX-0.16,0.65,0.16);
+  setLimb(dr.shinR,seatX-0.16,0.65,0.16,footR.x,footR.y+0.05,footR.z-0.08);
   dr.shoeL.position.set(footL.x,footL.y,footL.z);
   dr.shoeR.position.set(footR.x,footR.y,footR.z);
   dr.shoeL.rotation.x=-0.5-state._cluP*0.3;
@@ -688,7 +687,7 @@ function animateDriver(model,dt){
     pd.position.z=pd.userData.baseZ+presses[k]*0.045;
   });
   var cockpit=state.camMode===1&&!state.prestart;
-  model.cockpitLight.intensity=cockpit?(state.night?3.2:1.5):0;
+  model.cockpitLight.intensity=cockpit?(state.night?3.2:2.1):0; /* feet + lever hand readable */
   dr.stripMat.emissiveIntensity=state.night?2.4:1.4;
 }
 

@@ -1,18 +1,4 @@
-fferAttribute(uv,2));
-    geo.setIndex(idx);geo.computeVertexNormals();
-    lastMesh=new THREE.Mesh(geo,mat);
-    lastMesh.castShadow=false;scene.add(lastMesh);
-  }
-  return lastMesh;
-}
-/* realistic double-rail guardrail, both sides; follows the bridge widening */
-[-1,1].forEach(function(sign){
-  var latFn=function(s){return sign*railLatAt(s);};
-  guardrail(latFn,0.34,0.52);
-  guardrail(latFn,0.6,0.84);
-});
-/* ===== BRIDGE structure: concrete parapets, girders, pillars, river ===== */
-var concreteMat=new THREE.MeshStandardMaterial({map:rockyTex,color:0xcac4b8,
+or:0xcac4b8,
   roughness:0.85,metalness:0.05,side:THREE.DoubleSide,
   emissive:0x33302a,emissiveIntensity:0.35});
 var concreteDark=new THREE.MeshStandardMaterial({map:rockyTex,color:0x8f8a80,
@@ -503,13 +489,13 @@ var CAR_SPECS=[
   sound:{pitch:1.1,mix:[0.8,0.55,0.5,0.3,0.5],growl:2.5,openMul:1.12,vol:1.02,lope:12,lopeAmt:0.4,popPitch:1.08,popVol:0.95,intakeF:1.12}},
  {id:'altima',name:'2007 Nissan Altima 2.5 SE',desc:'Everyday sedan',len:4.82,axis:'x',color:0x8a9299,css:'#8a9299',
   power:0.88,topKmh:232,grip:0.96,wheelR:0.35,spoiler:'lip',stripe:false,rally:false,profile:1,
-  eye:{x:0.38,y:1.18,z:-0.25},
+  eye:{x:0.36,y:1.25,z:-0.54},steerHint:{x:0.34,y:0.80,z:0.44,r:0.19},
   tune:'Smooth, quiet four-cylinder hum',
   sound:{pitch:1.04,mix:[0.74,0.46,0.48,0.3,0.42],growl:2.0,openMul:0.92,vol:0.88,lope:13,lopeAmt:0.25,popPitch:0.92,popVol:0.65,intakeF:0.9}},
 
  {id:'merc',name:'1990 Mercedes 190E Evo II',desc:'DTM homologation special',len:4.63,axis:'z',color:0x2c2f33,css:'#2c2f33',
   power:0.98,topKmh:256,grip:1.08,wheelR:0.34,spoiler:'wing',stripe:false,rally:false,profile:1,
-  eye:{x:0.38,y:1.18,z:-0.25},
+  eye:{x:0.36,y:1.23,z:-0.50},
   tune:'High-rev four-cylinder scream',
   sound:{pitch:1.3,mix:[0.78,0.42,0.6,0.4,0.4],growl:2.4,openMul:1.22,vol:0.98,lope:15,lopeAmt:0.3,popPitch:1.32,popVol:1.0,intakeF:1.3}},
 
@@ -537,7 +523,7 @@ function buildCarModel(spec){
   var isBMW=true; /* ALL cars: real model as-is, NO procedural chassis/interior */
   var root=new THREE.Group();          /* positioned on road */
   var bodyG=new THREE.Group();root.add(bodyG);   /* rolls / pitches */
-  var fallbackG=new THREE.Group();bodyG.add(fallbackG); /* stand-in until real model loads */
+  var fallbackG=new THREE.Group();fallbackG.visible=false;bodyG.add(fallbackG); /* NO procedural model under a real car, ever */
   var prof=PROFILES[spec.profile];
   var paint=new THREE.MeshStandardMaterial({color:spec.color,roughness:0.32,metalness:0.28});
   var dark=new THREE.MeshStandardMaterial({color:0x16191d,roughness:0.72,metalness:0.2});
@@ -798,8 +784,8 @@ function buildCarModel(spec){
     thighR:limb(interior,0.082,jeansMat),shinR:limb(interior,0.06,jeansMat),
     handL:new THREE.Mesh(new THREE.SphereGeometry(0.055,12,10),skinMat),
     handR:new THREE.Mesh(new THREE.SphereGeometry(0.055,12,10),skinMat),
-    shoeL:boxDyn(interior,0.11,0.07,0.27,seatX+0.18,0.3,0.58,shoeMat,-0.5),
-    shoeR:boxDyn(interior,0.11,0.07,0.27,seatX-0.18,0.3,0.62,shoeMat,-0.5),
+    shoeL:boxDyn(interior,0.12,0.08,0.30,seatX+0.18,0.34,0.54,shoeMat,-0.5),
+    shoeR:boxDyn(interior,0.12,0.08,0.30,seatX-0.18,0.34,0.58,shoeMat,-0.5),
     lever:lever,knob:knob,stripMat:stripMat,headG:headG,torso:torso
   };
   driver.handL.scale.set(1,0.8,1.25);driver.handR.scale.set(1,0.8,1.25);
@@ -813,10 +799,7 @@ function buildCarModel(spec){
   });
   interior.add(driver.handL);interior.add(driver.handR);
   /* pedals: clutch, brake, gas */
-  driver.pedals=[seatX+0.18,seatX,seatX-0.18].map(function(x){
-    var pd=boxDyn(interior,0.11,0.2,0.03,x,0.32,0.68,dark,-0.5);
-    pd.castShadow=false;pd.userData.baseZ=0.68;return pd;
-  });
+  driver.pedals=[]; /* car's own pedals only — no procedural interior parts */
   var cockpitLight=new THREE.PointLight(0xffd9b0,0,3.4,1.6);
   cockpitLight.position.set(seatX,1.3,0.02);interior.add(cockpitLight);
   collectors.forEach(function(pc,parent){
@@ -856,7 +839,7 @@ function normalizeRealModel(scene,spec){
   holder.position.set(-centre.x,-box.min.y,-centre.z);
   var root=new THREE.Group();root.add(holder);
   root.traverse(function(o){
-    if(o.isMesh){o.castShadow=true;o.receiveShadow=false;}
+    if(o.isMesh){o.castShadow=true;o.receiveShadow=false;o.frustumCulled=false; /* skinned/split bounds lie: no pop-out glitch */}
     var mats=Array.isArray(o.material)?o.material:(o.material?[o.material]:[]);
     mats.forEach(function(m){
       m.userData.keepEmissive=true; /* night dimming must not kill real lights */
@@ -926,7 +909,7 @@ function bakeMeshTo(mesh,parent){
     geo.deleteAttribute('skinIndex');geo.deleteAttribute('skinWeight');
   }
   geo.applyMatrix4(m);
-  var nm=new THREE.Mesh(geo,mesh.material);nm.name=mesh.name;nm.castShadow=true;
+  var nm=new THREE.Mesh(geo,mesh.material);nm.name=mesh.name;nm.castShadow=true;nm.frustumCulled=false;
   parent.add(nm);if(mesh.parent)mesh.parent.remove(mesh);
   return nm;
 }
@@ -1023,7 +1006,7 @@ function setupRealBMW(model){ /* generic: every car's OWN tyres/steering/lever/l
       return (x>0?'L':'R')+(z>0?'F':'R');});
     Object.keys(parts).forEach(function(k){
       if(!corners[k])corners[k]={spin:[],fixed:[]};
-      var mm=new THREE.Mesh(parts[k],o.material);mm.castShadow=true;
+      var mm=new THREE.Mesh(parts[k],o.material);mm.castShadow=true;mm.frustumCulled=false;
       (isCaliper?corners[k].fixed:corners[k].spin).push(mm);
     });
     bodyG.remove(o);
@@ -1140,25 +1123,27 @@ function setupRealBMW(model){ /* generic: every car's OWN tyres/steering/lever/l
         return (ring&&Math.abs(z-nc.z)<0.05)?'wheel':'rest';
       });
       bodyG.remove(baked);
-      if(pp.rest){var rm=new THREE.Mesh(pp.rest,baked.material);rm.name=baked.name;rm.castShadow=true;bodyG.add(rm);}
-      if(pp.wheel){var wm=new THREE.Mesh(pp.wheel,baked.material);wm.castShadow=true;namedBaked.push(wm);}
+      if(pp.rest){var rm=new THREE.Mesh(pp.rest,baked.material);rm.name=baked.name;rm.castShadow=true;rm.frustumCulled=false;bodyG.add(rm);}
+      if(pp.wheel){var wm=new THREE.Mesh(pp.wheel,baked.material);wm.castShadow=true;wm.frustumCulled=false;namedBaked.push(wm);}
     });
     mountSteer(namedBaked);
   }else{
     /* extract wheel rim region from interior meshes: torus zone in front
        of the driver seat, tight box so dash/seat stay put */
-    var sx=model.seatX,parts=[];
+    var hint=spec.steerHint||{x:model.seatX,y:0.98,z:0.46,r:0.185},parts=[];
     meshes.filter(function(o){return /interior|cockpit|_cab|details_int|seats|leather|\bint\d?\b/.test(meshTag(o));})
     .forEach(function(o){
       var baked;try{baked=bakeMeshTo(o,bodyG);}catch(e){return;}
       var pp=splitGeoBy(baked.geometry,function(x,y,z){
-        var dx=x-sx,dy=y-0.98;
-        var ring=Math.abs(Math.sqrt(dx*dx+dy*dy)-0.185)<0.03;
-        return (ring&&z>0.3&&z<0.62)?'wheel':'rest';
+        var dx=x-hint.x,dy=y-hint.y;
+        var rr=Math.sqrt(dx*dx+dy*dy);
+        var ring=Math.abs(rr-hint.r)<0.032;
+        var spoke=rr<hint.r&&(Math.abs(dx)<0.038||Math.abs(dy)<0.038);
+        return ((ring||spoke)&&Math.abs(z-hint.z)<0.17)?'wheel':'rest';
       });
       bodyG.remove(baked);
-      if(pp.rest){var rm=new THREE.Mesh(pp.rest,baked.material);rm.name=baked.name;rm.castShadow=true;bodyG.add(rm);}
-      if(pp.wheel){var wm=new THREE.Mesh(pp.wheel,baked.material);wm.castShadow=true;parts.push(wm);}
+      if(pp.rest){var rm=new THREE.Mesh(pp.rest,baked.material);rm.name=baked.name;rm.castShadow=true;rm.frustumCulled=false;bodyG.add(rm);}
+      if(pp.wheel){var wm=new THREE.Mesh(pp.wheel,baked.material);wm.castShadow=true;wm.frustumCulled=false;parts.push(wm);}
     });
     if(parts.length)mountSteer(parts);
   }
@@ -1188,12 +1173,12 @@ function setupRealBMW(model){ /* generic: every car's OWN tyres/steering/lever/l
     .forEach(function(o){
       var baked;try{baked=bakeMeshTo(o,bodyG);}catch(e){return;}
       var pp=splitGeoBy(baked.geometry,function(x,y,z){
-        var inLever=Math.abs(x)<0.085&&y>0.52&&y<0.85&&z>0.02&&z<0.52;
+        var inLever=spec.id==='bmw'?(Math.abs(x)<0.085&&y>0.52&&y<0.85&&z>0.02&&z<0.52):(Math.abs(x)<0.062&&y>0.48&&y<0.84&&z>-0.08&&z<0.38);
         return inLever?'lever':'rest';
       });
       bodyG.remove(baked);
-      if(pp.rest){var rm=new THREE.Mesh(pp.rest,baked.material);rm.name=baked.name;rm.castShadow=true;bodyG.add(rm);}
-      if(pp.lever){var lm=new THREE.Mesh(pp.lever,baked.material);lm.castShadow=true;leverParts.push(lm);}
+      if(pp.rest){var rm=new THREE.Mesh(pp.rest,baked.material);rm.name=baked.name;rm.castShadow=true;rm.frustumCulled=false;bodyG.add(rm);}
+      if(pp.lever){var lm=new THREE.Mesh(pp.lever,baked.material);lm.castShadow=true;lm.frustumCulled=false;leverParts.push(lm);}
     });
   }
   if(leverParts.length){
@@ -1443,7 +1428,7 @@ function buildTrafficCar(spec){
   }else{
     bx(1.5,0.07,0.3,0,1.02,-2.42,paint,-0.1);
   }
-  var fb=new THREE.Group();root.add(fb);pc.build(fb);
+  var fb=new THREE.Group();if(spec.id)fb.visible=false; /* real model only, no own model underneath */ root.add(fb);pc.build(fb);
   var lights=trafficLights(root,0.7,(spec.len||4.9)/2-0.04,-((spec.len||4.9)/2-0.04),0.57);
   var wheels=trafficWheels(fb,[[-0.84,1.48],[0.84,1.48],[-0.84,-1.52],[0.84,-1.52]],spec.wheelR);
   scene.add(root);
@@ -1451,7 +1436,7 @@ function buildTrafficCar(spec){
     cones:lights.cones,len:spec.len||4.9,wid:1.85,wheelR:spec.wheelR};
   if(spec.id){ /* real downloaded model replaces the stand-in when it arrives;
        staggered so the player's car downloads first */
-    var delay=6000+(trafficRealQueue++)*4000; if(trafficRealQueue>3)return out;
+    var delay=2500+(trafficRealQueue++)*2500;
     setTimeout(function(){loadRealTemplate(spec).then(function(tpl){
       var clone=THREE.SkeletonUtils.clone(tpl);
       clone.traverse(function(o){if(o.isMesh)o.castShadow=false;}); /* traffic: no shadow pass cost */
@@ -1619,4 +1604,6 @@ function updateTraffic(dt){
   }
   if(state.headFlashT>0){
     state.headFlashT-=dt;
-    var blinkOn=Math.floor(state.hea
+    var blinkOn=Math.floor(state.headFlashT/0.17)%2===0;
+    headSpot.visible=blinkOn;headSpot2.visible=blinkOn;
+    headSpot.intensity=blinkOn?420:0;headSpot2.intens
