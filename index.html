@@ -33,7 +33,9 @@
   @keyframes windStreaks{from{background-position:0 0,0 0}to{background-position:0 0,0 118px}}
   @media (prefers-reduced-motion:reduce){#speedFx{animation:none}}
   #scene canvas{display:block}
-  button{font:inherit;color:inherit;cursor:pointer}
+  button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+  button.fastPressed{filter:brightness(1.35);transform:scale(.94)}
+  #smallBtns button.fastPressed,#sideMenu button.fastPressed{transform:scale(.96)}
   .plate{background:rgba(8,15,21,.72);border:1px solid rgba(255,255,255,.18);border-radius:10px;
     backdrop-filter:blur(8px);box-shadow:0 8px 28px rgba(0,0,0,.38)}
   /* only three small buttons outside: menu, camera, lights */
@@ -121,17 +123,14 @@
   .pedal.held small{color:#4a3808}
   #brakeBtn{height:92px}
   #gasBtn{height:124px}
-  #gearBtns{display:flex;flex-direction:column;gap:8px;align-items:center}
+  #gearBtns{display:flex;flex-direction:row;gap:18px;align-items:center}
+  #gearPlusMinus{display:flex;flex-direction:row;gap:6px;align-items:center}
   .gearBtn{width:58px;height:58px;border-radius:50%;border:1px solid rgba(255,255,255,.34);
     background:rgba(8,15,21,.72);backdrop-filter:blur(6px);touch-action:none;
-    font-size:21px;font-weight:850;line-height:1}
-  .gearBtn small{display:block;font-size:8.5px;letter-spacing:.04em;color:#f2b33d;margin-top:1px;line-height:1}
+    font-size:26px;font-weight:850;line-height:1;display:grid;place-items:center;padding:0}
   .gearBtn:active{background:#f2b33d;color:#171006}
-  .gearBtn:active small{color:#4a3808}
   .gearBtn.on{background:#57c785;color:#06130b;border-color:#57c785}
-  .gearBtn.on small{color:#0d3a20}
-  #gearNeutralBtn{width:50px;height:50px;font-size:19px}
-  #gearNeutralBtn small{font-size:7.5px;letter-spacing:0;white-space:nowrap}
+  #gearNeutralBtn{width:50px;height:50px;font-size:22px}
   /* car selection */
   #startCard{position:fixed;z-index:30;left:50%;transform:translateX(-50%);
     bottom:calc(12px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
@@ -188,8 +187,9 @@
     background:#5c1710;color:#ffe3de;border-radius:8px;font-size:13.5px;line-height:1.5}
   /* Mobile iOS/Android: every HUD element compact, safe-area aware */
   @media (max-width:900px){
+    .plate,#smallBtns button,.pedal,.gearBtn{backdrop-filter:none;-webkit-backdrop-filter:none}
     #smallBtns{top:calc(6px + env(safe-area-inset-top,0px));left:6px;gap:5px}
-    #smallBtns button{width:34px;height:34px;font-size:13px}
+    #smallBtns button{width:44px;height:44px;font-size:15px}
     #dash{padding:3px 5px 4px;top:calc(6px + env(safe-area-inset-top,0px));right:6px;gap:4px;border-radius:8px}
     #speedo{width:min(176px,42vw);height:auto;aspect-ratio:2.5}
     #dashSide{min-width:30px}
@@ -202,16 +202,16 @@
     #wheelWrap{width:min(104px,25vw);height:min(104px,25vw);left:8px;bottom:calc(8px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
     #wheelHint{display:none}
     #pedals{right:8px;gap:6px;bottom:calc(8px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
-    .pedal{width:48px;font-size:17px;border-radius:9px}
+    .pedal{width:56px;font-size:18px;border-radius:9px}
     .pedal small{font-size:7.5px}
     #brakeBtn{height:62px}#gasBtn{height:84px}
-    #gearBtns{gap:5px}
-    .gearBtn{width:40px;height:40px;font-size:16px}
-    .gearBtn small{font-size:6.5px}
-    #gearNeutralBtn{width:36px;height:36px;font-size:15px}
+    #gearBtns{gap:14px}
+    #gearPlusMinus{gap:5px}
+    .gearBtn{width:48px;height:48px;font-size:24px}
+    #gearNeutralBtn{width:44px;height:44px;font-size:20px}
     #sideMenu{width:min(250px,78vw);padding-left:12px;padding-right:12px}
     #sideMenu h2{font-size:16px}#sideMenu .sub{font-size:10.5px;margin-bottom:8px}
-    #sideMenu button{min-height:32px;padding:4px 10px;font-size:12.5px;border-radius:8px}
+    #sideMenu button{min-height:44px;padding:4px 10px;font-size:12.5px;border-radius:8px}
     #sideMenu button .val{font-size:10.5px}
     #carGrid{grid-template-columns:1fr 1fr;max-height:30dvh;gap:7px}
     .carCard b{font-size:11.5px;padding:5px 7px 0}
@@ -219,7 +219,7 @@
     #startCard{padding:9px 10px 8px;width:calc(100vw - 12px)}
     #startCard h1{font-size:16px}
     #startCard p{font-size:10.5px;margin:2px 0 6px}
-    .primary{font-size:13px;padding:9px 16px}
+    .primary{font-size:14px;padding:9px 16px;min-height:48px}
     .keys{display:none}
     #invitePanel{left:6px;top:calc(46px + env(safe-area-inset-top,0px));padding:9px 10px}
     #invitePanel h2{font-size:13px}#invitePanel p{font-size:10.5px}
@@ -228,11 +228,14 @@
     #toast{font-size:clamp(14px,4vw,22px);padding:9px 14px}
     #finishCard{padding:14px}
   }
+  @media (orientation:portrait) and (max-width:600px){
+    #gearBtns{flex-direction:column;align-items:flex-end;gap:12px}
+  }
   @media (max-height:500px){
     #wheelWrap{width:min(92px,24vh);height:min(92px,24vh)}
     #gasBtn{height:72px}#brakeBtn{height:54px}
-    .gearBtn{width:36px;height:36px}
-    #gearNeutralBtn{width:33px;height:33px}
+    .gearBtn{width:46px;height:46px}
+    #gearNeutralBtn{width:42px;height:42px}
     #speedo{width:min(150px,36vw)}
     #startCard p{display:none}
     #carGrid{max-height:42dvh}
@@ -306,9 +309,11 @@
 
 <div id="pedals">
   <div id="gearBtns">
-    <button class="gearBtn" id="gearUpBtn" type="button" aria-label="Gear up">+<small>E · UP</small></button>
-    <button class="gearBtn" id="gearNeutralBtn" type="button" aria-label="Neutral gear">N<small>NEUTRAL</small></button>
-    <button class="gearBtn" id="gearDownBtn" type="button" aria-label="Gear down">−<small>Q · DOWN</small></button>
+    <button class="gearBtn" id="gearNeutralBtn" type="button" aria-label="Neutral gear">N</button>
+    <div id="gearPlusMinus">
+      <button class="gearBtn" id="gearUpBtn" type="button" aria-label="Gear up">+</button>
+      <button class="gearBtn" id="gearDownBtn" type="button" aria-label="Gear down">−</button>
+    </div>
   </div>
   <button class="pedal" id="brakeBtn" type="button" aria-label="Brake">▼<small>BRAKE</small></button>
   <button class="pedal" id="gasBtn" type="button" aria-label="Accelerate">▲<small>GAS</small></button>
@@ -347,6 +352,38 @@
   <button class="primary" id="soloBtn" type="button" style="display:none;background:rgba(255,255,255,.14);color:#fff">Solo infinity</button>
 </div>
 
+<script>
+(function(){
+  var lastEl=null,lastAt=0,downEl=null,downX=0,downY=0,downAt=0;
+  function btn(e){return e.target&&e.target.closest?e.target.closest('button'):null;}
+  function excluded(b){return !b||b.disabled||b.closest('#pedals,#wheelWrap,#customDrag');}
+  function inScroll(b){return !!b.closest('#sideMenu,#carGrid');}
+  function fire(b){
+    lastEl=b;lastAt=Date.now();
+    b.classList.add('fastPressed');
+    setTimeout(function(){b.classList.remove('fastPressed');},140);
+    b.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,view:window}));
+  }
+  document.addEventListener('pointerdown',function(e){
+    if(e.pointerType==='mouse'&&e.button!==0)return;
+    var b=btn(e);if(excluded(b))return;
+    if(inScroll(b)){downEl=b;downX=e.clientX;downY=e.clientY;downAt=Date.now();return;}
+    e.preventDefault();fire(b);
+  },{capture:true,passive:false});
+  document.addEventListener('pointerup',function(e){
+    if(!downEl)return;
+    var b=downEl;downEl=null;
+    if(btn(e)===b&&Date.now()-downAt<600&&
+       Math.abs(e.clientX-downX)<12&&Math.abs(e.clientY-downY)<12){e.preventDefault();fire(b);}
+  },{capture:true,passive:false});
+  document.addEventListener('pointercancel',function(){downEl=null;},{capture:true,passive:true});
+  document.addEventListener('click',function(e){
+    if(e.isTrusted&&lastEl&&Date.now()-lastAt<800){
+      e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
+    }
+  },{capture:true,passive:false});
+})();
+</script>
 <script>
 (async function(){
   var parts=[];
