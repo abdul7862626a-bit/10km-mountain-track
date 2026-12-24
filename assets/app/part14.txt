@@ -1,155 +1,4 @@
-g?1.5:1.15);
-  /* cab with sloped windshield */
-  bx(W,cabH*0.52,2.2,0,cabH*0.42,cabZ,cabPaint);
-  bx(W*0.96,cabH*0.5,1.7,0,cabH*0.78,cabZ-0.18,cabPaint);
-  bx(W*0.88,cabH*0.34,0.08,0,cabH*0.82,cabZ+0.72,glass,-0.22);
-  bx(W*0.7,0.5,0.09,0,0.78,L/2+0.02,dark);            /* grille */
-  bx(W,0.34,0.3,0,0.42,L/2-0.05,dark);                 /* bumper */
-  [-1,1].forEach(function(sd){
-    bx(0.1,0.42,0.2,sd*(W/2+0.16),cabH*0.82,cabZ+0.55,dark); /* mirrors */
-    bx(0.06,0.5,L*0.5,sd*(W/2-0.02),0.62,-L*0.12,chrome);    /* side guard */
-  });
-  if(big){ /* exhaust stack + roof deflector */
-    pc.add(new THREE.CylinderGeometry(0.09,0.09,3.4,10),chrome,-W/2+0.15,2.2,cabZ-1.35);
-    bx(W*0.92,0.08,1.5,0,cabH+0.28,cabZ-0.3,cabPaint,-0.5);
-  }
-  /* cargo box / container */
-  var cargoLen=L-(big?3.6:2.9),cargoH=big?2.75:2.1,cargoZ=-L/2+cargoLen/2+0.15;
-  var cargoMat=new THREE.MeshStandardMaterial({map:containerTex,roughness:0.62,metalness:0.12});
-  pc.bx(W,cargoH,cargoLen,0,0.95+cargoH/2,cargoZ,cargoMat);
-  bx(W*0.94,0.3,0.12,0,0.55,-L/2-0.02,dark);           /* rear underrun */
-  bx(W*0.8,0.22,0.06,0,1.0,-L/2-0.04,chrome);
-  pc.build(root);
-  var lights=trafficLights(root,0.85,L/2+0.06,-L/2-0.06,W/2-0.42);
-  var wr=big?0.52:0.42;
-  var wpos=[[-W/2+0.18,L/2-1.5],[W/2-0.18,L/2-1.5],
-            [-W/2+0.18,-L/2+1.35],[W/2-0.18,-L/2+1.35]];
-  if(big){wpos.push([-W/2+0.18,-L/2+2.6],[W/2-0.18,-L/2+2.6]);}
-  var wheels=trafficWheels(root,wpos,wr);
-  scene.add(root);
-  return{root:root,wheels:wheels,headMat:lights.headMat,tailMat:lights.tailMat,
-    cones:lights.cones,len:L,wid:W,wheelR:wr};
-}
-var traffic=[];
-function wrapDs(a,b){
-  var d=a-b;
-  while(d>TOTAL/2)d-=TOTAL;
-  while(d<-TOTAL/2)d+=TOTAL;
-  return d;
-}
-function addVehicle(model,kind,specIdx,dir,cruiseKmh){
-  model.root.traverse(function(o){if(o.isMesh)o.castShadow=false;});
-  if(model.root.children[0])model.root.children[0].castShadow=true;
-  var v={root:model.root,wheels:model.wheels,headMat:model.headMat,tailMat:model.tailMat,
-    cones:model.cones,len:model.len,wid:model.wid,wheelR:model.wheelR,
-    kind:kind,specIdx:specIdx,dir:dir,s:0,lat:0,lane:0,outer:false,
-    speed:0,cruise:cruiseKmh/3.6,cooldown:0,legDist:0,finished:false,shake:0,damage:0,yaw:0,flashCd:0};
-  traffic.push(v);return v;
-}
-CAR_SPECS.forEach(function(spec,idx){
-  addVehicle(buildTrafficCar(spec),'model',idx,idx%3===2?-1:1,72+((idx*13)%34));
-});
-/* the two white old-model cars, extra traffic */
-addVehicle(buildTrafficCar(CAR_SPECS[3]),'white',3,1,68);
-addVehicle(buildTrafficCar(CAR_SPECS[0]),'white',0,-1,64);
-[{color:0xb8bcc0,profile:1},{color:0x3a5a8c,profile:0},{color:0x7a2a2a,profile:2}]
-.forEach(function(g,k){
-  addVehicle(buildTrafficCar({color:g.color,profile:g.profile,wheelR:0.35,
-    spoiler:'lip',stripe:false}),'car',-1,k%2?-1:1,58+k*9);
-});
-addVehicle(buildTruck(false,0xe8e6e0),'smallTruck',-1,1,56);
-addVehicle(buildTruck(false,0x2a6a4a),'smallTruck',-1,-1,52);
-addVehicle(buildTruck(true,0xc23a1e),'bigTruck',-1,1,50);
-addVehicle(buildTruck(true,0x24508c),'bigTruck',-1,-1,48);
-function laneLatFor(v){
-  var half=roadHalfAt(v.s);
-  var base=(v.outer&&half>8.6)?8.25:2.75;
-  return (v.dir>0?-1:1)*base; /* keep-left: same way left, oncoming right */
-}
-function spawnVehicle(v,aheadMin,aheadMax){
-  var ahead=aheadMin+Math.random()*(aheadMax-aheadMin);
-  var baseS=(typeof state!=='undefined'&&state)?state.s:20;
-  v.s=((baseS+ahead)%TOTAL+TOTAL)%TOTAL;
-  v.outer=Math.random()<0.4;
-  v.lat=laneLatFor(v);
-  v.speed=v.cruise*(0.85+Math.random()*0.3);
-  v.cooldown=0;v.shake=0;v.damage=0;v.yaw=0;
-}
-traffic.forEach(function(v,k){spawnVehicle(v,150+k*48,230+k*48);});
-function placeVehicle(v,dt){
-  var c=sampleAt(((v.s%TOTAL)+TOTAL)%TOTAL),r=rightOf(c.h);
-  v.root.position.set(c.x+r.x*v.lat,c.y+0.02,c.z+r.z*v.lat);
-  var grade=(sampleAt(Math.min(v.s+3,TOTAL-0.001)).y-
-             sampleAt(Math.max(v.s-3,0)).y)/6;
-  v.root.rotation.order='YXZ';
-  if(v.shake>0)v.shake=Math.max(0,v.shake-(dt||0.016)*1.1);
-  if(v.damage>0)v.damage=Math.max(0,v.damage-(dt||0.016)*0.9); /* tilt recovers */
-  if(v.yaw)v.yaw-=v.yaw*Math.min(1,(dt||0.016)*1.4);
-  var shk=v.shake||0,tt=performance.now()*0.001;
-  v.root.position.y+=Math.abs(Math.sin(tt*43))*0.05*shk;
-  v.root.rotation.set((v.dir>0?-Math.atan(grade):Math.atan(grade))+Math.sin(tt*37)*0.03*shk,
-    c.h+(v.dir>0?0:Math.PI)+(v.yaw||0)+Math.sin(tt*31)*0.05*shk,
-    clamp((v.damage||0)*0.02,0,0.07)+Math.sin(tt*47)*0.04*shk);
-  v.wheels.forEach(function(w){w.spin.rotation.x+=v.dir*v.speed*dt/v.wheelR;});
-}
-function obstacleAhead(v,dist,laneLat){
-  var found=null;
-  traffic.forEach(function(o){
-    if(o===v||!o.root.visible)return;
-    var ds=wrapDs(o.s,v.s)*v.dir;
-    if(ds>0&&ds<dist&&Math.abs(o.lat-laneLat)<1.9){
-      if(!found||ds<found.ds)found={ds:ds,speed:o.speed*o.dir*v.dir>0?o.speed:0,veh:o};
-    }
-  });
-  if(!state.prestart){
-    var pds=wrapDs(state.s,v.s)*v.dir;
-    if(pds>0&&pds<dist&&Math.abs(state.lat-laneLat)<1.9){
-      if(!found||pds<found.ds)found={ds:pds,speed:state.v,veh:null};
-    }
-  }
-  return found;
-}
-function updateTraffic(dt){
-  if(state.paused)return;
-  var racing=state.raceMode&&!state.prestart;
-  traffic.forEach(function(v,idx){
-    var isRacer=racing&&idx<8;
-    v.root.visible=(state.trafficOn||isRacer)&&Math.abs(wrapDs(v.s,state.s))<700;
-    if(!(state.trafficOn||isRacer))return;
-    if(v.cooldown>0)v.cooldown-=dt;
-    if(isRacer){
-      updateRacer(v,dt);
-    }else{
-      /* medium traffic: cruise, keep distance, merge at bridge ends */
-      var target=v.cruise;
-      var ob=obstacleAhead(v,34,v.lat);
-      if(ob)target=Math.min(target,Math.max(0,ob.speed*(ob.ds<16?0.82:0.97)));
-      var kAhead=Math.abs(curvatureAt(((v.s+v.dir*55)%TOTAL+TOTAL)%TOTAL));
-      if(kAhead>0.001)target=Math.min(target,Math.sqrt(6.5/kAhead));
-      v.speed+=clamp(target-v.speed,-7*dt,2.6*dt);
-      v.s=((v.s+v.dir*v.speed*dt)%TOTAL+TOTAL)%TOTAL;
-      var wantLat=laneLatFor(v);
-      v.lat+=(wantLat-v.lat)*Math.min(1,dt*1.6);
-      var ds=wrapDs(v.s,state.s);
-      if(!state.prestart&&(ds<-320||ds>980))spawnVehicle(v,430,860);
-      if(state.prestart&&ds<-420)spawnVehicle(v,500,900);
-    }
-    if(v.root.visible)placeVehicle(v,dt);
-  });
-  /* overtake warning: blink our headlights at the car ahead */
-  if(!state.prestart&&state.v>8){
-    traffic.forEach(function(v){
-      if(v.flashCd>0)v.flashCd-=dt;
-      if(!v.root.visible||v.dir<0||v.flashCd>0)return;
-      var dsF=wrapDs(v.s,state.s);
-      if(dsF>9&&dsF<48&&state.v>v.speed+3.5&&Math.abs(v.lat-state.lat)<3.4){
-        state.headFlashT=0.85;v.flashCd=4;
-      }
-    });
-  }
-  if(state.headFlashT>0){
-    state.headFlashT-=dt;
-    var blinkOn=Math.floor(state.headFlashT/0.17)%2===0;
+dFlashT/0.17)%2===0;
     headSpot.visible=blinkOn;headSpot2.visible=blinkOn;
     headSpot.intensity=blinkOn?420:0;headSpot2.intensity=blinkOn?420:0;
     var cm=currentCar();
@@ -266,7 +115,7 @@ function endLeg(winnerName){
   if(state.finishedLeg)return;
   state.finishedLeg=true;state.finished=true;
   var rows=traffic.slice(0,8).map(function(v){
-    return{name:CAR_SPECS[v.specIdx].name,dist:v.legDist,you:false};
+    return{name:(CAR_SPECS[v.specIdx]||{name:'Traffic car'}).name,dist:v.legDist,you:false};
   });
   rows.push({name:'YOU · '+currentCar().spec.name,dist:state.legDist,you:true});
   rows.sort(function(a,b){return b.dist-a.dist;});
@@ -747,15 +596,19 @@ function placeCar(dt){
     }else{
     /* RIGID chase: fixed offset from the car every frame. No lerp lag,
        no speed-varying distance/FOV — that caused forward/back glitch. */
-    var back=4.6;
-    wantPos=new THREE.Vector3(x-d.x*back-r.x*0.55,y+1.95,z-d.z*back-r.z*0.55);
-    wantLook=new THREE.Vector3(x+d.x*2.4,y+0.75,z+d.z*2.4);
-    camera.fov=lerp(camera.fov,60,clamp(dt*6,0,1));
-    /* critically-damped smoothing: rigid copy jittered with physics
-       steps, slow lerp lagged — fast exp smoothing is smooth + glued */
-    if(snapCamera||camPos.distanceTo(wantPos)>4){camPos.copy(wantPos);camLook.copy(wantLook);}
-    else{camPos.lerp(wantPos,1-Math.exp(-Math.max(dt,0.001)*16));
-         camLook.lerp(wantLook,1-Math.exp(-Math.max(dt,0.001)*20));}
+    /* heading-smoothed rigid chase: position glued to car, only the
+       heading eases (shortest-angle), so no lag swing / forward-back
+       glitch and no physics-step jitter */
+    var portrait=camera.aspect<0.8;
+    var back=portrait?5.7:4.7, camH=portrait?2.25:1.98;
+    if(snapCamera||placeCar._camHead===undefined)placeCar._camHead=c.h;
+    var dh=((c.h-placeCar._camHead+Math.PI*3)%(Math.PI*2))-Math.PI;
+    placeCar._camHead+=dh*(1-Math.exp(-Math.max(dt,0.001)*7));
+    var cd=dirOf(placeCar._camHead),cr=rightOf(placeCar._camHead);
+    wantPos=new THREE.Vector3(x-cd.x*back-cr.x*0.45,y+camH,z-cd.z*back-cr.z*0.45);
+    wantLook=new THREE.Vector3(x+cd.x*3.2,y+0.72,z+cd.z*3.2);
+    camera.fov=lerp(camera.fov,62,clamp(dt*6,0,1));
+    camPos.copy(wantPos);camLook.copy(wantLook);
     snapCamera=false;
     }
   }
@@ -1825,7 +1678,7 @@ function frame(now){
     updateFlames(dt);
     updateDash(false);
     updateAudio();
-    renderer.shadowMap.needsUpdate=(frame._f=(frame._f||0)+1)%8===0;
+    renderer.shadowMap.needsUpdate=(frame._f=(frame._f||0)+1)%4===0;
     /* adaptive resolution: hold 30-60 FPS on phones, sharpen when fast */
     frame._ema=frame._ema?frame._ema*0.95+dt*0.05:dt;window.__fps=Math.round(1/Math.max(frame._ema,0.001));
     if(frame._f%45===0){
