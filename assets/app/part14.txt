@@ -690,6 +690,12 @@ function animateDriver(model,dt){
     pd.position.z=pd.userData.baseZ+presses[k]*0.045;
   });
   var cockpit=state.camMode===1&&!state.prestart;
+  /* cockpit: never show own head/torso/seat-back blob blocking view (sedan video);
+     arms, hands, legs, feet stay visible like BMW video */
+  if(dr.headG)dr.headG.visible=!cockpit;
+  if(dr.torso)dr.torso.visible=!cockpit;
+  if(dr.neck)dr.neck.visible=!cockpit;
+  if(dr.shoulders)dr.shoulders.forEach(function(sh){sh.visible=!cockpit;});
   model.cockpitLight.intensity=cockpit?(state.night?3.2:2.1):0; /* feet + lever hand readable */
   dr.stripMat.emissiveIntensity=state.night?2.4:1.4;
 }

@@ -489,13 +489,13 @@ var CAR_SPECS=[
   sound:{pitch:1.1,mix:[0.8,0.55,0.5,0.3,0.5],growl:2.5,openMul:1.12,vol:1.02,lope:12,lopeAmt:0.4,popPitch:1.08,popVol:0.95,intakeF:1.12}},
  {id:'altima',name:'2007 Nissan Altima 2.5 SE',desc:'Everyday sedan',len:4.82,axis:'x',color:0x8a9299,css:'#8a9299',
   power:0.88,topKmh:232,grip:0.96,wheelR:0.35,spoiler:'lip',stripe:false,rally:false,profile:1,
-  eye:{x:0.36,y:1.25,z:-0.54},steerHint:{x:0.34,y:0.80,z:0.44,r:0.19},
+  eye:{x:0.36,y:1.19,z:-0.16} /* BMW-like: eye ahead of seat/head, wheel framed */,steerHint:{x:0.34,y:0.80,z:0.44,r:0.19},
   tune:'Smooth, quiet four-cylinder hum',
   sound:{pitch:1.04,mix:[0.74,0.46,0.48,0.3,0.42],growl:2.0,openMul:0.92,vol:0.88,lope:13,lopeAmt:0.25,popPitch:0.92,popVol:0.65,intakeF:0.9}},
 
  {id:'merc',name:'1990 Mercedes 190E Evo II',desc:'DTM homologation special',len:4.63,axis:'z',color:0x2c2f33,css:'#2c2f33',
   power:0.98,topKmh:256,grip:1.08,wheelR:0.34,spoiler:'wing',stripe:false,rally:false,profile:1,
-  eye:{x:0.36,y:1.23,z:-0.50},
+  eye:{x:0.36,y:1.20,z:-0.28},
   tune:'High-rev four-cylinder scream',
   sound:{pitch:1.3,mix:[0.78,0.42,0.6,0.4,0.4],growl:2.4,openMul:1.22,vol:0.98,lope:15,lopeAmt:0.3,popPitch:1.32,popVol:1.0,intakeF:1.3}},
 
@@ -773,9 +773,10 @@ function buildCarModel(spec){
   });
   var neck=new THREE.Mesh(new THREE.CylinderGeometry(0.045,0.055,0.14,10),skinMat);
   neck.position.set(seatX,1.08,-0.43);interior.add(neck);
+  var shoulders=[];
   [-0.24,0.24].forEach(function(off){
     var sh=new THREE.Mesh(new THREE.SphereGeometry(0.095,12,10),sleeveMat);
-    sh.position.set(seatX+off,1.02,-0.4);interior.add(sh);
+    sh.position.set(seatX+off,1.02,-0.4);interior.add(sh);shoulders.push(sh);
   });
   var driver={
     upperL:limb(interior,0.052,sleeveMat),foreL:limb(interior,0.043,sleeveMat),
@@ -786,7 +787,7 @@ function buildCarModel(spec){
     handR:new THREE.Mesh(new THREE.SphereGeometry(0.055,12,10),skinMat),
     shoeL:boxDyn(interior,0.12,0.08,0.30,seatX+0.18,0.34,0.54,shoeMat,-0.5),
     shoeR:boxDyn(interior,0.12,0.08,0.30,seatX-0.18,0.34,0.58,shoeMat,-0.5),
-    lever:lever,knob:knob,stripMat:stripMat,headG:headG,torso:torso
+    lever:lever,knob:knob,stripMat:stripMat,headG:headG,torso:torso,neck:neck,shoulders:shoulders
   };
   driver.handL.scale.set(1,0.8,1.25);driver.handR.scale.set(1,0.8,1.25);
   [driver.handL,driver.handR].forEach(function(hand){
