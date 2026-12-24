@@ -294,7 +294,7 @@
 
 <div class="plate" id="startCard">
   <h1>Coastal <span>Mountain Drive</span></h1>
-  <p>Pick your car — 8 real 3D models. Infinity drive: valley, 4-lane bridge, desert after 10 km, summer mountains after 20 km. Medium traffic, manual gears with neutral.</p>
+  <p>Pick your car — 5 real 3D models. Infinity drive: valley, 4-lane bridge, desert after 10 km, summer mountains after 20 km. Medium traffic, manual gears with neutral.</p>
   <div id="carGrid"></div>
   <div class="rowBtns">
     <button class="primary" id="startBtn" type="button">Start driving</button>
@@ -315,7 +315,7 @@
     <button id="joinBtn" type="button">Join</button>
   </div>
   <button id="inviteRaceBtn" type="button" style="width:100%;background:#f2b33d;color:#171006">Start friends race · 5 km</button>
-  <div id="inviteStatus">Online rooms need the multiplayer server (not connected yet) — the 5 km race below runs now with the other 8 model cars visible on track, traffic and accidents included.</div>
+  <div id="inviteStatus">Online rooms need the multiplayer server (not connected yet) — the 5 km race below runs now with the other model cars visible on track, traffic and accidents included.</div>
 </div>
 
 <div class="plate" id="finishCard">
@@ -328,7 +328,7 @@
 <script>
 (async function(){
   var parts=[];
-  for(var i=0;i<17;i++){parts.push(await (await fetch('assets/app/part'+i+'.txt')).text());}
+  for(var i=0;i<15;i++){parts.push(await (await fetch('assets/app/part'+i+'.txt')).text());}
   (0,eval)(parts.join(''));
 })();
 </script>
