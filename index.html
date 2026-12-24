@@ -171,6 +171,24 @@
   #invitePanel button.ghost{background:transparent;color:#f2b33d;width:100%;margin-top:9px}
   #inviteStatus{font-size:12px;color:#f2c879;min-height:16px;margin-top:8px;line-height:1.4}
   #carStatus{font-size:12.5px;color:#f2c879;font-weight:700}
+  /* songs: original copyright-free vibe tracks, generated live in-browser */
+  #songPanel{position:fixed;z-index:38;left:10px;top:calc(64px + env(safe-area-inset-top,0px));
+    width:min(320px,calc(100vw - 20px));max-height:min(70vh,560px);padding:13px 14px;display:none;
+    background:rgba(8,15,21,.94);overflow-y:auto;touch-action:pan-y}
+  #songPanel.open{display:block}
+  #songPanel h2{margin:0 0 2px;font-size:17px}
+  #songPanel h2 span{color:#f2b33d}
+  #songPanel p{margin:0 0 10px;font-size:11.5px;line-height:1.45;color:#a9bcc8}
+  #songList{display:flex;flex-direction:column;gap:6px}
+  .songBtn{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:7px 11px;
+    border-radius:10px;text-align:left;background:rgba(255,255,255,.07);
+    border:1px solid rgba(255,255,255,.18);font-size:15px;font-weight:750}
+  .songBtn .ico{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;
+    background:rgba(242,179,61,.18);color:#f2b33d;font-size:13px}
+  .songBtn small{display:block;font-size:10.5px;font-weight:650;color:#8fa6b4;margin-top:1px}
+  .songBtn.playing{background:rgba(242,179,61,.2);border-color:#f2b33d}
+  .songBtn.playing .ico{background:#f2b33d;color:#171006}
+  #songNow{font-size:12px;color:#f2c879;font-weight:750;min-height:16px;margin-top:9px}
   .credits{font-size:10.5px;color:#7d93a3;margin-top:8px;line-height:1.4}
   #finishCard{position:fixed;z-index:31;left:50%;top:40%;transform:translate(-50%,-50%);
     width:min(400px,calc(100vw - 28px));padding:22px 24px;display:none;text-align:center;background:rgba(8,15,21,.9)}
@@ -216,6 +234,7 @@
   <button id="menuBtn" type="button" aria-label="Menu">☰</button>
   <button id="camBtn" type="button" aria-label="Camera">◉</button>
   <button id="lightBtn" type="button" aria-label="Headlights">☀</button>
+  <button id="songBtn" type="button" aria-label="Songs" aria-expanded="false">♪</button>
 </div>
 <div id="menuScrim"></div>
 <aside id="sideMenu" aria-label="Pause menu">
@@ -307,6 +326,13 @@
   <div id="inviteStatus">Online rooms need the multiplayer server (not connected yet) — the 5 km race below runs now with the other model cars visible on track, traffic and accidents included.</div>
 </div>
 
+<div class="plate" id="songPanel" aria-label="Songs">
+  <h2>♪ <span>Songs</span></h2>
+  <p>Tap a song to play it in the game. Tap it again to stop. Original copyright-free vibe tracks — not copies of the named songs.</p>
+  <div id="songList"></div>
+  <div id="songNow"></div>
+</div>
+
 <div class="plate" id="finishCard">
   <h2>Finish 🏁</h2>
   <p id="finishStats">—</p>
@@ -314,6 +340,165 @@
   <button class="primary" id="soloBtn" type="button" style="display:none;background:rgba(255,255,255,.14);color:#fff">Solo infinity</button>
 </div>
 
+<script>
+/* Songs — original copyright-free phonk/trap-style vibe tracks generated
+   live with WebAudio. No copyrighted recordings are copied or streamed;
+   each name below is the player's requested list label for an original
+   generated beat in that vibe. Tap to play, tap again to stop. */
+(function(){
+  var TRACKS=[
+    {name:'lalkaara',       bpm:140,root:41,seed:11},
+    {name:'Never left',     bpm:132,root:43,seed:23},
+    {name:'balenci',        bpm:145,root:39,seed:37},
+    {name:'bars',           bpm:138,root:44,seed:41},
+    {name:'on top',         bpm:142,root:42,seed:53},
+    {name:'be mine',        bpm:126,root:45,seed:67},
+    {name:'dior',           bpm:136,root:40,seed:71},
+    {name:'winning speach', bpm:148,root:43,seed:83},
+    {name:'vessel',         bpm:130,root:38,seed:97},
+    {name:'badana',         bpm:144,root:42,seed:103},
+    {name:'Gladiator',      bpm:150,root:41,seed:113}
+  ];
+  var panel=document.getElementById('songPanel'),
+      list=document.getElementById('songList'),
+      now=document.getElementById('songNow'),
+      btn=document.getElementById('songBtn');
+  var ctx=null,master=null,noiseBuf=null,timer=null,playing=-1,step=0,nextTime=0;
+  var SCALE=[0,3,5,7,10,12,15,19],PROG=[0,0,-4,-2];
+  function freq(midi){return 440*Math.pow(2,(midi-69)/12);}
+  function ensureCtx(){
+    if(ctx)return;
+    var AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
+    ctx=new AC();
+    var comp=ctx.createDynamicsCompressor();
+    comp.threshold.value=-14;comp.ratio.value=6;comp.connect(ctx.destination);
+    master=ctx.createGain();master.gain.value=0.5;master.connect(comp);
+    /* a little echo on the melody bus for that slowed/reverb feel */
+    var delay=ctx.createDelay(1);delay.delayTime.value=0.27;
+    var fb=ctx.createGain();fb.gain.value=0.32;
+    var wet=ctx.createGain();wet.gain.value=0.22;
+    delay.connect(fb);fb.connect(delay);delay.connect(wet);wet.connect(master);
+    master._echo=delay;
+    noiseBuf=ctx.createBuffer(1,ctx.sampleRate*0.5,ctx.sampleRate);
+    var d=noiseBuf.getChannelData(0);
+    for(var i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+  }
+  function env(g,t,peak,dec){
+    g.gain.setValueAtTime(0.0001,t);
+    g.gain.exponentialRampToValueAtTime(peak,t+0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001,t+dec);
+  }
+  function kick(t){
+    var o=ctx.createOscillator(),g=ctx.createGain();
+    o.frequency.setValueAtTime(150,t);
+    o.frequency.exponentialRampToValueAtTime(42,t+0.12);
+    env(g,t,0.95,0.24);o.connect(g);g.connect(master);o.start(t);o.stop(t+0.26);
+  }
+  function snare(t){
+    var s=ctx.createBufferSource();s.buffer=noiseBuf;
+    var f=ctx.createBiquadFilter();f.type='bandpass';f.frequency.value=1900;f.Q.value=0.8;
+    var g=ctx.createGain();env(g,t,0.4,0.14);
+    s.connect(f);f.connect(g);g.connect(master);s.start(t);s.stop(t+0.16);
+  }
+  function hat(t,open){
+    var s=ctx.createBufferSource();s.buffer=noiseBuf;
+    var f=ctx.createBiquadFilter();f.type='highpass';f.frequency.value=7500;
+    var g=ctx.createGain();env(g,t,open?0.16:0.11,open?0.22:0.05);
+    s.connect(f);f.connect(g);g.connect(master);s.start(t);s.stop(t+0.25);
+  }
+  function bass808(t,midi,dur){
+    var o=ctx.createOscillator(),o2=ctx.createOscillator(),g=ctx.createGain();
+    o.type='sine';o.frequency.value=freq(midi);
+    o2.type='triangle';o2.frequency.value=freq(midi)*2;
+    var g2=ctx.createGain();g2.gain.value=0.12;
+    env(g,t,0.62,Math.max(0.28,dur));
+    o.connect(g);o2.connect(g2);g2.connect(g);g.connect(master);
+    o.start(t);o2.start(t);o.stop(t+dur+0.05);o2.stop(t+dur+0.05);
+  }
+  function bell(t,midi){
+    /* cowbell-style phonk lead: two detuned squares through a bandpass */
+    [1,1.51].forEach(function(mult){
+      var o=ctx.createOscillator(),g=ctx.createGain(),f=ctx.createBiquadFilter();
+      o.type='square';o.frequency.value=freq(midi)*mult;
+      f.type='bandpass';f.frequency.value=freq(midi)*2;f.Q.value=1.1;
+      env(g,t,0.085,0.34);
+      o.connect(f);f.connect(g);g.connect(master);g.connect(master._echo);
+      o.start(t);o.stop(t+0.4);
+    });
+  }
+  function pad(t,midi,dur){
+    [0,3,7].forEach(function(iv){
+      var o=ctx.createOscillator(),g=ctx.createGain(),f=ctx.createBiquadFilter();
+      o.type='sawtooth';o.frequency.value=freq(midi+12+iv);o.detune.value=(iv-3)*4;
+      f.type='lowpass';f.frequency.value=750;
+      g.gain.setValueAtTime(0.0001,t);
+      g.gain.exponentialRampToValueAtTime(0.028,t+0.4);
+      g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+      o.connect(f);f.connect(g);g.connect(master);o.start(t);o.stop(t+dur+0.05);
+    });
+  }
+  function rnd(seed,n){var x=Math.sin(seed*127.1+n*311.7)*43758.5453;return x-Math.floor(x);}
+  function scheduleStep(tr,s,t,stepDur){
+    var bar=Math.floor(s/16)%4, st=s%16;
+    var root=tr.root+PROG[bar];
+    if(st===0)pad(t,root,stepDur*16);
+    if(st===0||st===7||st===10||(st===14&&bar%2===1))kick(t);
+    if(st===4||st===12)snare(t);
+    if(st%2===0)hat(t,st===14);
+    else if(rnd(tr.seed,s)>0.72)hat(t,false);
+    if(st===0||st===7||st===10)bass808(t,root,stepDur*3.2);
+    if(st===14&&bar%2===1)bass808(t,root+3,stepDur*1.8);
+    /* deterministic original melody, different for every track */
+    if(rnd(tr.seed+7,s)>0.42){
+      var deg=SCALE[Math.floor(rnd(tr.seed+13,s)*SCALE.length)];
+      bell(t,root+24+deg);
+    }
+  }
+  function start(i){
+    ensureCtx();if(!ctx)return;
+    if(ctx.state==='suspended')ctx.resume();
+    stop(false);
+    playing=i;step=0;nextTime=ctx.currentTime+0.06;
+    var tr=TRACKS[i],stepDur=60/tr.bpm/4;
+    timer=setInterval(function(){
+      while(nextTime<ctx.currentTime+0.14){
+        scheduleStep(tr,step,nextTime,stepDur);
+        step=(step+1)%64;nextTime+=stepDur;
+      }
+    },27);
+    refresh();
+  }
+  function stop(update){
+    if(timer){clearInterval(timer);timer=null;}
+    playing=-1;
+    if(update!==false)refresh();
+  }
+  function refresh(){
+    Array.prototype.forEach.call(list.children,function(el,i){
+      var on=i===playing;
+      el.classList.toggle('playing',on);
+      el.querySelector('.ico').textContent=on?'■':'▶';
+      el.setAttribute('aria-pressed',on?'true':'false');
+    });
+    btn.classList.toggle('on',playing>=0);
+    now.textContent=playing>=0?('♪ Now playing: '+TRACKS[playing].name+' (original vibe)'):'';
+  }
+  TRACKS.forEach(function(tr,i){
+    var b=document.createElement('button');
+    b.type='button';b.className='songBtn';b.setAttribute('aria-pressed','false');
+    b.innerHTML='<span class="ico">▶</span><span>'+tr.name+
+      '<small>original copyright-free vibe · tap to play / stop</small></span>';
+    b.addEventListener('click',function(){playing===i?stop():start(i);});
+    list.appendChild(b);
+  });
+  btn.addEventListener('click',function(){
+    var open=panel.classList.toggle('open');
+    btn.setAttribute('aria-expanded',open?'true':'false');
+  });
+  window.__songs={tracks:TRACKS.map(function(t){return t.name;}),
+    play:start,stop:function(){stop();},playing:function(){return playing;}};
+})();
+</script>
 <script>
 (async function(){
   var parts=[];
