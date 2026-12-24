@@ -824,6 +824,17 @@ function buildCarModel(spec){
 var gltfLoader=(typeof THREE.GLTFLoader==='function')?new THREE.GLTFLoader():null;
 var realTemplates={};
 function normalizeRealModel(scene,spec){
+  /* NO mirrors at all (user order): drop every named mirror mesh/group
+     from the template so player + traffic clones never show side/top
+     mirrors in interior or exterior. Bones named Mirror (Altima) are
+     kept — its mirror geometry is pruned by zone in setupRealBMW. */
+  var mirrorKill=[];
+  scene.traverse(function(o){
+    if(o.isBone||!/mirror/i.test(o.name||''))return;
+    var hasMesh=false;o.traverse(function(c){if(c.isMesh)hasMesh=true;});
+    if(hasMesh)mirrorKill.push(o);
+  });
+  mirrorKill.forEach(function(o){if(o.parent)o.parent.remove(o);});
   var inner=new THREE.Group();
   if(spec.axis==='x')scene.rotation.y=-Math.PI/2; /* nose +x -> +z */
   inner.add(scene);
@@ -944,9 +955,37 @@ function meshTag(o){
   var mats=Array.isArray(o.material)?o.material:(o.material?[o.material]:[]);
   return ((o.name||'')+' '+mats.map(function(m){return m?m.name||'':'';}).join(' ')).toLowerCase();
 }
+/* Altima mirrors are merged into door/chassis/interior meshes (no named
+   mirror mesh): cut the exact mirror clusters by zone. Measured on the
+   baked model: side mirrors |x|0.89-1.02,y0.94-1.08,z0.63-0.76;
+   rear mirror |x|<0.14,y1.20-1.35,z0.37-0.54. Glass materials are
+   never cut, so the windshield stays whole. */
+function pruneAltimaMirrors(meshes,parent){
+  var kept=[];
+  meshes.forEach(function(o){
+    var mn=((o.material&&o.material.name)||'').toLowerCase();
+    if(/glass|window/.test(mn)||!/door_f|chassis|clamped/.test((o.name||'').toLowerCase())){
+      kept.push(o);return;
+    }
+    var baked;try{baked=bakeMeshTo(o,parent);}catch(e){kept.push(o);return;}
+    var pp=splitGeoBy(baked.geometry,function(x,y,z){
+      var side=Math.abs(x)>0.85&&y>0.88&&y<1.14&&z>0.50&&z<0.90;
+      var rear=Math.abs(x)<0.15&&y>1.18&&y<1.36&&z>0.35&&z<0.58;
+      return (side||rear)?null:'keep';
+    });
+    parent.remove(baked);
+    if(pp.keep){
+      var rm=new THREE.Mesh(pp.keep,baked.material);
+      rm.name=baked.name;rm.castShadow=true;rm.frustumCulled=false;
+      parent.add(rm);kept.push(rm);
+    }
+  });
+  return kept;
+}
 function setupRealBMW(model){ /* generic: every car's OWN tyres/steering/lever/lights/exhaust */
   var bodyG=model.bodyG,spec=model.spec,meshes=[];
   model.realG.traverse(function(o){if(o.isMesh)meshes.push(o);});
+  if(spec.id==='altima')meshes=pruneAltimaMirrors(meshes,bodyG);
   /* CLEAR GLASS: front/side/rear windows near-invisible so the outside
      is clearly visible from inside; lights glass excluded */
   meshes.forEach(function(o){
@@ -1435,13 +1474,22 @@ function buildTrafficCar(spec){
   var out={root:root,fallbackG:fb,wheels:wheels,headMat:lights.headMat,tailMat:lights.tailMat,
     cones:lights.cones,len:spec.len||4.9,wid:1.85,wheelR:spec.wheelR};
   if(spec.id){ /* real downloaded model replaces the stand-in when it arrives;
-       staggered so the player's car downloads first */
+       staggered so the player's car downloads first, but loadReal() can
+       pull it in immediately (friends-race grid must render at once) */
     var delay=2500+(trafficRealQueue++)*2500;
-    setTimeout(function(){loadRealTemplate(spec).then(function(tpl){
-      var clone=THREE.SkeletonUtils.clone(tpl);
-      clone.traverse(function(o){if(o.isMesh)o.castShadow=false;}); /* traffic: no shadow pass cost */
-      root.add(clone);fb.visible=false;out.realG=clone;
-    }).catch(function(){});},delay);
+    out.loadReal=function(){
+      if(out.realG||out._realLoading)return;out._realLoading=true;
+      loadRealTemplate(spec).then(function(tpl){
+        var clone=THREE.SkeletonUtils.clone(tpl);
+        root.add(clone);fb.visible=false;out.realG=clone;
+        if(spec.id==='altima'){
+          var cms=[];clone.traverse(function(o){if(o.isMesh)cms.push(o);});
+          pruneAltimaMirrors(cms,root);
+        }
+        root.traverse(function(o){if(o.isMesh)o.castShadow=false;}); /* traffic: no shadow pass cost */
+      }).catch(function(){out._realLoading=false;});
+    };
+    setTimeout(out.loadReal,delay);
   }
   return out;
 }
@@ -1495,7 +1543,7 @@ function wrapDs(a,b){
 function addVehicle(model,kind,specIdx,dir,cruiseKmh){
   model.root.traverse(function(o){if(o.isMesh)o.castShadow=false;});
   if(model.root.children[0])model.root.children[0].castShadow=true;
-  var v={root:model.root,wheels:model.wheels,headMat:model.headMat,tailMat:model.tailMat,
+  var v={root:model.root,wheels:model.wheels,headMat:model.headMat,tailMat:model.tailMat,loadReal:model.loadReal||null,
     cones:model.cones,len:model.len,wid:model.wid,wheelR:model.wheelR,
     kind:kind,specIdx:specIdx,dir:dir,s:0,lat:0,lane:0,outer:false,
     speed:0,cruise:cruiseKmh/3.6,cooldown:0,legDist:0,finished:false,shake:0,damage:0,yaw:0,flashCd:0};

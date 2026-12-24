@@ -55,7 +55,9 @@ function updateRacer(v,dt){
     v.s=((v.s+v.speed*dt)%TOTAL+TOTAL)%TOTAL;
     return;
   }
-  var spec=CAR_SPECS[v.specIdx];
+  /* generic friend cars have specIdx -1: a missing spec here threw every
+     frame and froze rendering when the 5 km friend zone opened */
+  var spec=CAR_SPECS[v.specIdx]||{name:'Friend car',topKmh:218,power:0.88};
   var top=Math.min(spec.topKmh*0.74,215)/3.6;
   var rel=wrapDs(v.s,state.s);
   if(rel<-260)top*=1.09;else if(rel>300)top*=0.93; /* mild rubber-band */
@@ -78,7 +80,7 @@ function updateRacer(v,dt){
   v.speed+=clamp(target-v.speed,-10*dt,(4.6*spec.power)*dt);
   v.s=((v.s+v.speed*dt)%TOTAL+TOTAL)%TOTAL;
   v.legDist+=v.speed*dt;
-  if(v.legDist>=5000&&!state.finishedLeg)endLeg(CAR_SPECS[v.specIdx].name);
+  if(v.legDist>=5000&&!state.finishedLeg)endLeg(spec.name);
 }
 function gridStart(atS){
   state.s=((atS%TOTAL)+TOTAL)%TOTAL;
@@ -87,6 +89,7 @@ function gridStart(atS){
   state.legDist=0;state.legTime=0;state.finished=false;state.finishedLeg=false;
   state.countdown=3.2;state._countShown=4;
   traffic.forEach(function(v,idx){
+    if(idx<8&&v.loadReal)v.loadReal(); /* grid cars render now, not after stagger */
     if(idx<8){
       var row=Math.floor((idx+1)/2); /* idx0 beside player, rest in rows behind */
       v.dir=1;v.speed=0;v.legDist=0;v.cooldown=0;
@@ -130,7 +133,7 @@ function endLeg(winnerName){
   $('againBtn').textContent='Next leg · 5 km';
   $('soloBtn').style.display='inline-block';
   $('finishCard').style.display='block';
-  showToast('🏁 5 km leg khatam!','Position '+pos+' of 10',2800);
+  showToast('🏁 5 km leg khatam!','Position '+pos+' of 9',2800);
 }
 function nextLeg(){
   state.leg+=1;
