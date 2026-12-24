@@ -143,14 +143,6 @@
   .keys{font-size:11.5px;color:#8fa6b4;line-height:1.6}
   kbd{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);border-bottom-width:2px;
     border-radius:4px;padding:0 6px;font-family:inherit;font-size:11px;color:#eef3f6}
-  .mirror{position:fixed;z-index:19;display:none;border:2px solid rgba(10,14,18,.9);
-    border-radius:8px;overflow:hidden;background:#0b141c;box-shadow:0 4px 16px rgba(0,0,0,.45)}
-  .mirror canvas{display:block;width:100%;height:100%}
-  #mirrorRear{top:calc(8px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);
-    width:min(300px,44vw);aspect-ratio:320/110}
-  #mirrorL{left:8px;top:34%;width:min(150px,24vw);aspect-ratio:180/110}
-  #mirrorR{right:8px;top:34%;width:min(150px,24vw);aspect-ratio:180/110}
-  body.cockpit .mirror{display:block}
   #tripHud{position:fixed;z-index:22;top:calc(10px + env(safe-area-inset-top,0px));left:50%;
     transform:translateX(-50%);padding:7px 16px;border-radius:999px;font-size:13px;font-weight:750;
     letter-spacing:.02em;white-space:nowrap;pointer-events:none}
@@ -163,7 +155,7 @@
   #toast.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
   #toast small{display:block;font-size:13px;font-weight:700;color:#f2c879;margin-top:3px}
   @media (max-width:760px){
-    #tripHud{top:calc(168px + env(safe-area-inset-top,0px));font-size:11.5px;padding:6px 12px}#mirrorRear{top:calc(104px + env(safe-area-inset-top,0px))}}
+    #tripHud{top:calc(168px + env(safe-area-inset-top,0px));font-size:11.5px;padding:6px 12px}}
   #invitePanel{position:fixed;z-index:33;left:10px;top:calc(64px + env(safe-area-inset-top,0px));
     width:min(300px,calc(100vw - 20px));padding:13px 15px;display:none;background:rgba(8,15,21,.92)}
   #invitePanel h2{margin:0 0 4px;font-size:16px}
@@ -220,9 +212,6 @@
 <div id="speedFx"></div>
 <div id="errBox"></div>
 
-<div class="mirror" id="mirrorRear"><canvas width="320" height="110"></canvas></div>
-<div class="mirror" id="mirrorL"><canvas width="180" height="110"></canvas></div>
-<div class="mirror" id="mirrorR"><canvas width="180" height="110"></canvas></div>
 <div id="smallBtns">
   <button id="menuBtn" type="button" aria-label="Menu">☰</button>
   <button id="camBtn" type="button" aria-label="Camera">◉</button>

@@ -1512,48 +1512,6 @@ window.addEventListener('resize',function(){
   });
 })();
 
-/* ===== WORKING MIRRORS (cockpit): rear + both side mirrors rendered
-   from mirror cameras into small render targets, one per frame in
-   rotation so the cost stays tiny. ===== */
-var MIRRORS=[
- {id:'mirrorRear',w:320,h:110,eye:[0,1.42,-2.75],look:[0,0.8,-32],fov:54},
- {id:'mirrorL',w:180,h:110,eye:[1.18,1.08,0.55],look:[6.5,0.8,-26],fov:58},
- {id:'mirrorR',w:180,h:110,eye:[-1.18,1.08,0.55],look:[-6.5,0.8,-26],fov:58}
-];
-MIRRORS.forEach(function(m){
-  m.rt=new THREE.WebGLRenderTarget(m.w,m.h);
-  m.cam=new THREE.PerspectiveCamera(m.fov,m.w/m.h,0.1,450);
-  m.canvas=document.querySelector('#'+m.id+' canvas');
-  m.canvas.width=m.w;m.canvas.height=m.h; /* full-bleed mirror image */
-  m.ctx=m.canvas.getContext('2d');
-  m.pixels=new Uint8Array(m.w*m.h*4);
-  m.img=m.ctx.createImageData(m.w,m.h);
-});
-var mirrorTick=0;
-function updateMirrors(){
-  var cockpit=state.camMode===1&&!state.prestart;
-  document.body.classList.toggle('cockpit',cockpit);
-  if(!cockpit)return;
-  /* one mirror every 12th frame: render + readback is the priciest
-     cockpit cost, and mirrors do not need 60 fps */
-  if((mirrorTick++%6)!==0)return;
-  var m=MIRRORS[Math.floor(mirrorTick/6)%MIRRORS.length];
-  var root=currentCar().root;
-  root.updateMatrixWorld(true);
-  m.cam.position.copy(root.localToWorld(new THREE.Vector3(m.eye[0],m.eye[1],m.eye[2])));
-  m.cam.lookAt(root.localToWorld(new THREE.Vector3(m.look[0],m.look[1],m.look[2])));
-  var prevRT=renderer.getRenderTarget();
-  renderer.setRenderTarget(m.rt);
-  renderer.render(scene,m.cam);
-  renderer.setRenderTarget(prevRT);
-  renderer.readRenderTargetPixels(m.rt,0,0,m.w,m.h,m.pixels);
-  m.img.data.set(m.pixels);
-  if(!m.tmp){m.tmp=document.createElement('canvas');m.tmp.width=m.w;m.tmp.height=m.h;}
-  m.tmp.getContext('2d').putImageData(m.img,0,0);
-  m.ctx.save();m.ctx.translate(m.w,m.h);m.ctx.scale(-1,-1);
-  m.ctx.drawImage(m.tmp,0,0);m.ctx.restore();
-}
-
 /* ===== FRIENDS' ENGINE SOUND: spatial voices for up to 9 room cars.
    Each voice is a small engine synth through a gain (distance) and a
    StereoPanner (left/right). Voices stay silent until the multiplayer
@@ -1672,7 +1630,6 @@ function frame(now){
       }
       frame._zone=zone;
     }
-    updateMirrors();
     updateSpray(dt);
     updateFlames(dt);
     updateDash(false);
