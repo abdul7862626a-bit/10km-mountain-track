@@ -1423,6 +1423,227 @@ placeCar(0.016);updateDash(true);
    volumetric light approximation, motion blur, color grade.
    Quality-gated: MEDIUM = maps/env/soft shadows/CSS grade only,
    HIGH = + dust/shafts/composer blur+grade, ULTRA = denser + grain. ===== */
+
+/* ===== PERF: frustum + occlusion culling, draw-call batching, LOD,
+   procedural detail (brother Dec 27). Quality-gated, throttled to
+   ~8 Hz, hysteresis so nothing pops at the boundary. Player car,
+   sky, sea, lights, particles and night lamp pools are never culled
+   by this system; traffic keeps its own 520 m gate plus LOD below. */
+var PERF=(function(){
+  var Q={MEDIUM:{prop:950,road:2700,group:1150,detail:420,detailN:0.45,occ:true},
+         HIGH:{prop:1450,road:3600,group:1750,detail:650,detailN:0.75,occ:true},
+         ULTRA:{prop:2250,road:5200,group:2600,detail:950,detailN:1,occ:true}};
+  var stats={registered:0,visible:0,hidden:0,batchedFrom:0,batchedTo:0,
+             detail:0,lodFar:0,drawCalls:0};
+  /* ---- procedural generation: seeded roadside detail, instanced in
+     250 m chunks so culling/LOD can drop it cheaply. Grass tufts and
+     pebbles everywhere, dry scrub in the desert, no bridge gorge. ---- */
+  function addChunked(geo,mat,items,chunkLen){
+    var meshes=[];if(!items.length)return meshes;
+    items.sort(function(a,b){return a.s-b.s;});
+    var start=0;
+    while(start<items.length){
+      var end=start,chunkEnd=Math.floor(items[start].s/chunkLen)*chunkLen+chunkLen;
+      while(end<items.length&&items[end].s<chunkEnd)end++;
+      var inst=new THREE.InstancedMesh(geo,mat,end-start);
+      for(var k=start;k<end;k++){var it=items[k];
+        setInst(inst,k-start,it.x,it.y,it.z,it.yaw||0,
+          it.sx===undefined?1:it.sx,it.sy===undefined?1:it.sy,it.sz===undefined?1:it.sz);
+        if(it.color)inst.setColorAt(k-start,it.color);}
+      inst.userData.perfDetail=true;scene.add(inst);meshes.push(inst);start=end;
+    }
+    return meshes;
+  }
+  (function proceduralDetail(){
+    var tufts=[],pebbles=[],flowers=[],guard=0;
+    while(tufts.length<2600&&guard++<16000){
+      var s=30+rnd()*(TOTAL-60);
+      if(s>3220&&s<4280)continue;
+      var side=rnd()<0.6?1:-1,lat=side*(8.6+rnd()*26);
+      var p=placeAt(s,lat),gy=terrainHeight(p.x,p.z);
+      if(gy<3||gy<p.y-14||gy>p.y+34)continue;
+      var dry=desertFactor(s)>0.45;
+      var tint=new THREE.Color();
+      if(dry)tint.setHSL(0.11+rnd()*0.04,0.42,0.3+rnd()*0.14);
+      else tint.setHSL(0.27+rnd()*0.09,0.44,0.2+rnd()*0.15);
+      var sc=0.55+rnd()*1.05;
+      tufts.push({s:s,x:p.x,y:gy-0.06,z:p.z,yaw:rnd()*Math.PI*2,
+        sx:sc,sy:sc*(0.8+rnd()*0.7),sz:sc,color:tint});
+      if(rnd()<0.42){
+        var ps=0.12+rnd()*0.4;
+        pebbles.push({s:s,x:p.x+(rnd()-0.5)*3,y:gy+ps*0.3,z:p.z+(rnd()-0.5)*3,
+          yaw:rnd()*Math.PI*2,sx:ps,sy:ps*0.65,sz:ps});
+      }
+      if(!dry&&rnd()<0.16){
+        var fc=new THREE.Color();fc.setHSL(rnd()<0.5?0.13:0.92,0.75,0.62);
+        flowers.push({s:s,x:p.x+(rnd()-0.5)*2,y:gy+0.34,z:p.z+(rnd()-0.5)*2,
+          sx:1,sy:1,sz:1,color:fc});
+      }
+    }
+    var tuftGeo=new THREE.ConeGeometry(0.42,0.95,5);tuftGeo.translate(0,0.46,0);
+    addChunked(tuftGeo,new THREE.MeshStandardMaterial(
+      {color:0x5d7f42,roughness:1,flatShading:true}),tufts,250);
+    addChunked(new THREE.DodecahedronGeometry(1,0),new THREE.MeshStandardMaterial(
+      {color:0x8a8378,roughness:1,flatShading:true}),pebbles,250);
+    addChunked(new THREE.SphereGeometry(0.09,6,5),new THREE.MeshStandardMaterial(
+      {color:0xffffff,roughness:0.6,emissive:0x332211,emissiveIntensity:0.5}),flowers,250);
+    stats.detail=tufts.length+pebbles.length+flowers.length;
+  })();
+  /* ---- draw-call batching: merge small static meshes that share a
+     material, per 1.75 km chunk (bridge pillars/beams, gantry steel).
+     Street furniture is already one InstancedMesh per chunk/type. ---- */
+  var keepRoots=new Set();
+  traffic.forEach(function(v){keepRoots.add(v.root);});
+  carModels.forEach(function(m){if(m)keepRoots.add(m.root);});
+  lampPoolsMesh.forEach(function(m){keepRoots.add(m);});
+  if(lampHalosMesh)keepRoots.add(lampHalosMesh);
+  keepRoots.add(sea);
+  function rootOf(o){while(o.parent&&o.parent!==scene)o=o.parent;return o;}
+  (function batchStatic(){
+    scene.updateMatrixWorld(true);
+    var groups=new Map(),candidates=[];
+    scene.traverse(function(o){
+      if(!o.isMesh||o.isInstancedMesh||Array.isArray(o.material))return;
+      if(keepRoots.has(rootOf(o)))return;
+      if(!o.geometry||!o.geometry.attributes.position)return;
+      if(o.geometry.attributes.position.count>6000)return; /* chunks stay */
+      if(o.material.transparent)return;
+      var box=new THREE.Box3().setFromObject(o);
+      var size=box.getSize(new THREE.Vector3());
+      if(Math.max(size.x,size.y,size.z)>34)return; /* sea/sky/river stay */
+      var center=box.getCenter(new THREE.Vector3());
+      var cs=nearestTrack(center.x,center.z).s;
+      var key=o.material.uuid+'|'+Math.floor(cs/1750);
+      if(!groups.has(key))groups.set(key,{mat:o.material,list:[]});
+      groups.get(key).list.push(o);candidates.push(o);
+    });
+    groups.forEach(function(g){
+      if(g.list.length<2)return;
+      var pos=[],nor=[],uv=[],col=[],hasCol=g.list.every(function(o){
+        return !!o.geometry.attributes.color;});
+      var cast=false,recv=false;
+      g.list.forEach(function(o){
+        cast=cast||o.castShadow;recv=recv||o.receiveShadow;
+        var geo=o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone();
+        geo.applyMatrix4(o.matrixWorld);
+        var pa=geo.attributes.position.array,na=geo.attributes.normal.array;
+        var ua=geo.attributes.uv?geo.attributes.uv.array:null;
+        var ca=hasCol?geo.attributes.color.array:null;
+        for(var i=0;i<pa.length;i++){pos.push(pa[i]);nor.push(na[i]);}
+        for(var j=0;j<pa.length/3;j++){
+          uv.push(ua?ua[j*2]:0,ua?ua[j*2+1]:0);
+          if(hasCol)col.push(ca[j*3],ca[j*3+1],ca[j*3+2]);
+        }
+      });
+      var geo=new THREE.BufferGeometry();
+      geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+      geo.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));
+      geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+      if(hasCol)geo.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
+      var merged=new THREE.Mesh(geo,g.mat);
+      merged.castShadow=cast;merged.receiveShadow=recv;
+      merged.name='perfBatch';
+      scene.add(merged);
+      g.list.forEach(function(o){if(o.parent)o.parent.remove(o);});
+      stats.batchedFrom+=g.list.length;stats.batchedTo+=1;
+    });
+  })();
+  /* ---- culling registry: every top-level static object gets a world
+     bounding sphere, a category and its track position ---- */
+  var registry=[];
+  (function register(){
+    scene.updateMatrixWorld(true);
+    scene.children.slice().forEach(function(o){
+      if(keepRoots.has(o)||o.isLight||o.isSprite||o.isPoints)return;
+      if(o.name==='skyDome')return;
+      var box=new THREE.Box3().setFromObject(o);
+      if(box.isEmpty())return;
+      var sphere=box.getBoundingSphere(new THREE.Sphere());
+      if(!isFinite(sphere.radius)||sphere.radius<=0)return;
+      var cat;
+      if(o.userData.perfDetail)cat='detail';
+      else if(sphere.radius>950)cat='far';        /* terrain/mountains */
+      else if(sphere.radius>420)cat='road';       /* road/rail ribbons */
+      else if(o.isInstancedMesh)cat='prop';       /* trees/lamps/rocks */
+      else cat='group';                           /* gantries/boards */
+      registry.push({o:o,center:sphere.center,radius:sphere.radius,cat:cat,
+        s:nearestTrack(sphere.center.x,sphere.center.z).s,occ:false});
+    });
+    stats.registered=registry.length;
+  })();
+  var frustum=new THREE.Frustum(),projView=new THREE.Matrix4();
+  var testSphere=new THREE.Sphere(),timer=0,occFlip=false;
+  function occludedByTerrain(center){
+    /* approximation: is a ridge/wall of terrain between camera and the
+       object centre? Two blocked samples = occluded. Margin keeps
+       hillside props (which sit ON terrain) from self-occluding. */
+    var blocked=0;
+    [0.38,0.62].forEach(function(t){
+      var x=lerp(camera.position.x,center.x,t);
+      var z=lerp(camera.position.z,center.z,t);
+      var lineY=lerp(camera.position.y,center.y+3,t);
+      if(terrainHeight(x,z)>lineY+9)blocked++;
+    });
+    return blocked>=2;
+  }
+  function update(dt){
+    timer-=dt;if(timer>0)return;timer=0.12;
+    var q=Q[QUALITY]||Q.HIGH;
+    camera.updateMatrixWorld();
+    projView.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+    frustum.setFromProjectionMatrix(projView);
+    var fogFar=(scene.fog?scene.fog.far:5400)+700;
+    var camS=(typeof state!=='undefined'&&state)?state.s:0;
+    var camH=sampleAt(clamp(camS,0,TOTAL-0.001)).h;
+    occFlip=!occFlip;
+    var vis=0;
+    for(var i=0;i<registry.length;i++){
+      var r=registry[i];
+      var lod=r.cat==='far'?6800:r.cat==='road'?Math.min(q.road,fogFar):
+              r.cat==='prop'?q.prop:r.cat==='detail'?q.detail:q.group;
+      var dist=camera.position.distanceTo(r.center)-r.radius;
+      var want=dist<lod*(r.o.visible?1.09:1);       /* hysteresis */
+      if(want&&dist>60){                              /* frustum culling */
+        testSphere.center.copy(r.center);testSphere.radius=r.radius;
+        want=frustum.intersectsSphere(testSphere);
+      }
+      if(want&&q.occ&&(r.cat==='prop'||r.cat==='detail'||r.cat==='group')
+         &&dist>280&&dist<1900){
+        /* occlusion culling approximation, staggered across updates */
+        if((i%2===0)===occFlip){
+          var ds=Math.abs(wrapDs(r.s,camS));
+          var dh=Math.abs(sampleAt(clamp(r.s,0,TOTAL-0.001)).h-camH);
+          while(dh>Math.PI)dh=Math.abs(dh-Math.PI*2);
+          r.occ=(ds>450&&dh>1.25)||occludedByTerrain(r.center);
+        }
+        if(r.occ)want=false;
+      }else r.occ=false;
+      if(r.o.visible!==want)r.o.visible=want;
+      if(want)vis++;
+    }
+    stats.visible=vis;stats.hidden=registry.length-vis;
+    /* ---- traffic LOD: distant real-model cars swap to their merged
+       low-poly stand-in (few draw calls), swap back up close ---- */
+    var lodFar=0;
+    traffic.forEach(function(v){
+      if(!v.root.visible)return;
+      var d=Math.abs(wrapDs(v.s,camS));
+      if(v.realG&&v.fallbackG){
+        var far=d>330;
+        if(far){v.realG.visible=false;v.fallbackG.visible=true;lodFar++;}
+        else if(d<270){v.realG.visible=true;v.fallbackG.visible=false;}
+      }
+      if(v.cones)v.cones.forEach(function(cn){
+        cn.visible=!!(state.night&&d<220);});
+    });
+    stats.lodFar=lodFar;
+    stats.drawCalls=renderer.info.render.calls;
+  }
+  window.__perf={update:update,stats:function(){return stats;},
+    registered:function(){return registry.length;}};
+  return window.__perf;
+})();
+
 var GFX=(function(){
   var Q={MEDIUM:{dust:0,shafts:false,composer:false,grain:0,env:0.5,cube:0,cubeEvery:0,smoke:90,pom:0.014,pomSteps:8,haze:0},
          HIGH:{dust:650,shafts:true,composer:true,grain:0.012,env:0.75,cube:128,cubeEvery:10,smoke:190,pom:0.026,pomSteps:12,haze:1},
@@ -2008,6 +2229,7 @@ function frame(now){
     if(state.crashShake>0)state.crashShake=Math.max(0,state.crashShake-dt*1.4);
     updateTraffic(dt);
     placeCar(dt);
+    if(window.__perf)window.__perf.update(dt);
     frame._lampT=(frame._lampT||0)-dt;
     if(frame._lampT<=0){frame._lampT=0.25;updateLampLights();}
     if(!state.night){ /* biome haze: valley blue, desert warm, summer fresh */
