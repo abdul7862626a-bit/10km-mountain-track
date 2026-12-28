@@ -1424,9 +1424,9 @@ placeCar(0.016);updateDash(true);
    Quality-gated: MEDIUM = maps/env/soft shadows/CSS grade only,
    HIGH = + dust/shafts/composer blur+grade, ULTRA = denser + grain. ===== */
 var GFX=(function(){
-  var Q={MEDIUM:{dust:0,shafts:false,composer:false,grain:0,env:0.5},
-         HIGH:{dust:650,shafts:true,composer:true,grain:0.012,env:0.75},
-         ULTRA:{dust:1300,shafts:true,composer:true,grain:0.025,env:0.95}};
+  var Q={MEDIUM:{dust:0,shafts:false,composer:false,grain:0,env:0.5,cube:0,cubeEvery:0,smoke:90,pom:0.014,pomSteps:8,haze:0},
+         HIGH:{dust:650,shafts:true,composer:true,grain:0.012,env:0.75,cube:128,cubeEvery:10,smoke:190,pom:0.026,pomSteps:12,haze:1},
+         ULTRA:{dust:1300,shafts:true,composer:true,grain:0.025,env:0.95,cube:256,cubeEvery:5,smoke:320,pom:0.04,pomSteps:16,haze:1.35}};
   /* --- tileable procedural value-noise fBm --- */
   function hash2(x,y,seed){var n=Math.sin(x*127.1+y*311.7+seed*74.7)*43758.5453;return n-Math.floor(n);}
   function vnoise(x,y,period,seed){
@@ -1508,6 +1508,76 @@ var GFX=(function(){
   /* apply PBR maps + env intensity + SSS across the built scene.
      Planar-reflection approximation: image-based env reflection with
      per-surface intensity (wet road / sea / paint / glass / chrome). */
+
+  /* --- parallax occlusion mapping (approximation) for asphalt:
+     cracks/potholes get real view-dependent depth. Height canvas:
+     bright = road surface, dark = crack/pothole depth. The fragment
+     shader marches the heightfield in tangent space (cotangent frame
+     from screen derivatives) and darkens deep texels. Colour/depth
+     only: normal+roughness maps stay unoffset (honest approximation). */
+  var pomCanvas=document.createElement('canvas');pomCanvas.width=pomCanvas.height=256;
+  (function(){var g=pomCanvas.getContext('2d');
+    g.fillStyle='#d9d9d9';g.fillRect(0,0,256,256);
+    for(var k=0;k<2600;k++){var v=185+Math.floor(Math.random()*60);
+      g.fillStyle='rgb('+v+','+v+','+v+')';
+      g.fillRect(Math.random()*256,Math.random()*256,2,2);}
+    g.fillStyle='rgba(110,110,110,0.8)'; /* tar repair patches = shallow */
+    for(var k2=0;k2<5;k2++)g.fillRect(Math.random()*256,Math.random()*256,30+Math.random()*46,16+Math.random()*30);
+    g.strokeStyle='rgba(28,28,28,0.95)'; /* cracks = deep */
+    for(var k3=0;k3<11;k3++){var x=Math.random()*256,y=Math.random()*256;
+      g.lineWidth=1.6+Math.random()*1.8;g.beginPath();g.moveTo(x,y);
+      for(var j=0;j<6;j++){x+=(Math.random()-0.5)*52;y+=Math.random()*34;g.lineTo(x,y);}g.stroke();}
+    for(var k4=0;k4<7;k4++){ /* potholes: dark centre fading to surface */
+      var px=Math.random()*256,py=Math.random()*256,pr=13+Math.random()*22;
+      var rg=g.createRadialGradient(px,py,1,px,py,pr);
+      rg.addColorStop(0,'rgba(16,16,16,1)');rg.addColorStop(0.55,'rgba(70,70,70,0.9)');
+      rg.addColorStop(1,'rgba(70,70,70,0)');
+      g.fillStyle=rg;g.beginPath();g.arc(px,py,pr,0,Math.PI*2);g.fill();}
+  })();
+  var pomHeightTex=new THREE.CanvasTexture(pomCanvas);
+  pomHeightTex.wrapS=pomHeightTex.wrapT=THREE.RepeatWrapping;pomHeightTex.channel=0;
+  var pomShaders=[];
+  function addPOM(mat){
+    if(mat.userData.__pom)return;mat.userData.__pom=true;
+    mat.onBeforeCompile=function(sh){
+      sh.uniforms.uPomHeight={value:pomHeightTex};
+      sh.uniforms.uPomScale={value:Q[QUALITY].pom};
+      sh.uniforms.uPomSteps={value:Q[QUALITY].pomSteps};
+      sh.vertexShader='varying vec3 vPomWorld;\n'+sh.vertexShader.replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\nvPomWorld=(modelMatrix*vec4(transformed,1.0)).xyz;');
+      sh.fragmentShader=('uniform sampler2D uPomHeight;\nuniform float uPomScale;\n'
+        +'uniform float uPomSteps;\nvarying vec3 vPomWorld;\n')
+        +sh.fragmentShader.replace('#include <map_fragment>',[
+        '#ifdef USE_MAP',
+        ' vec3 pomV=normalize(cameraPosition-vPomWorld);',
+        ' vec3 pomQ0=dFdx(vPomWorld);vec3 pomQ1=dFdy(vPomWorld);',
+        ' vec2 pomST0=dFdx(vMapUv);vec2 pomST1=dFdy(vMapUv);',
+        ' vec3 pomS=normalize(pomQ0*pomST1.t-pomQ1*pomST0.t);',
+        ' vec3 pomT=normalize(-pomQ0*pomST1.s+pomQ1*pomST0.s);',
+        ' vec3 pomN=normalize(cross(pomQ0,pomQ1));',
+        ' if(dot(pomN,pomV)<0.0)pomN=-pomN;',
+        ' vec3 pomTS=vec3(dot(pomV,pomS),dot(pomV,pomT),abs(dot(pomV,pomN)));',
+        ' float pomLayer=1.0/uPomSteps;float pomDepth=0.0;',
+        ' vec2 pomDelta=pomTS.xy/max(pomTS.z,0.22)*uPomScale*clamp(pomTS.z*2.2,0.3,1.0)/uPomSteps;',
+        ' vec2 pomUv=vMapUv;vec2 pomPrevUv=pomUv;',
+        ' float pomH=1.0-texture2D(uPomHeight,pomUv).r;float pomPrevH=pomH;',
+        ' for(int i=0;i<16;i++){',
+        '   if(float(i)>=uPomSteps||pomDepth>=pomH)break;',
+        '   pomPrevUv=pomUv;pomPrevH=pomH;pomUv-=pomDelta;',
+        '   pomH=1.0-texture2D(uPomHeight,pomUv).r;pomDepth+=pomLayer;}',
+        ' float pomAfter=pomH-pomDepth;',
+        ' float pomBefore=pomPrevH-(pomDepth-pomLayer);',
+        ' float pomW=clamp(pomAfter/(pomAfter-pomBefore+0.0001),0.0,1.0);',
+        ' pomUv=mix(pomUv,pomPrevUv,pomW);pomH=mix(pomH,pomPrevH,pomW);',
+        ' vec4 sampledDiffuseColor=texture2D(map,pomUv);',
+        ' sampledDiffuseColor.rgb*=mix(1.0,0.42,clamp(pomH*1.5,0.0,1.0));',
+        ' diffuseColor*=sampledDiffuseColor;',
+        '#endif'].join('\n'));
+      pomShaders.push(sh);
+    };
+    mat.customProgramCacheKey=function(){return 'pom1';};
+  }
   var seen=new Set();
   scene.traverse(function(o){
     if(!o.material)return;
@@ -1525,6 +1595,7 @@ var GFX=(function(){
       else if(m.metalness>0.5)m.envMapIntensity=1.3; /* chrome/steel */
       else if(m.metalness>0.15&&m.roughness<0.45)m.envMapIntensity=1.1; /* paint */
       else m.envMapIntensity=0.55;
+      if(p===MAPS.asphalt)addPOM(m);
       var c=m.color;
       if(m.flatShading&&c&&c.g>c.r&&c.g>c.b&&m.roughness>0.8)addSSS(m);
       m.needsUpdate=true;
@@ -1613,30 +1684,194 @@ var GFX=(function(){
     sh.rotation.z=0.42;sh.renderOrder=5;shafts.add(sh);
   }
   scene.add(shafts);
-  /* --- composer: radial motion blur + color grade (HIGH/ULTRA) --- */
+
+  /* --- dynamic reflections: a cube-camera probe at the car captures
+     the town/road/sky as it drives past and feeds paint, glass and
+     chrome envMaps. MEDIUM keeps the static HDRI env (no probe cost);
+     HIGH 128px every 10 frames, ULTRA 256px every 5. No mirrors are
+     re-added: this is paint/glass reflection only. --- */
+  var cubeRT=null,cubeCam=null,cubeSize=0,cubeFrame=0,cubeLastPos=new THREE.Vector3(1e9,0,0);
+  var reflMats=new Set(),reflCollectT=0;
+  function collectReflMats(){
+    carModels.forEach(function(model){
+      if(!model||!model.root)return;
+      model.root.traverse(function(o){
+        if(!o.material)return;
+        var ms=Array.isArray(o.material)?o.material:[o.material];
+        ms.forEach(function(m){
+          if(!m.isMeshStandardMaterial)return;
+          var glass=m.transparent&&m.opacity<0.5;
+          var chrome=m.metalness>0.45;
+          var paint=(m.metalness>0.1&&m.roughness<0.5)||(m.clearcoat>0);
+          if(glass||chrome||paint){
+            m.userData.__reflI=glass?1.8:(chrome?1.6:1.35);
+            reflMats.add(m);
+          }
+        });
+      });
+    });
+  }
+  function setCube(size){
+    if(size===cubeSize)return;
+    cubeSize=size;
+    if(cubeRT){cubeRT.dispose();cubeRT=null;cubeCam=null;}
+    if(size>0){
+      cubeRT=new THREE.WebGLCubeRenderTarget(size,
+        {generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter});
+      cubeCam=new THREE.CubeCamera(0.6,1600,cubeRT);
+      cubeLastPos.set(1e9,0,0);
+    }
+    collectReflMats();
+    reflMats.forEach(function(m){
+      m.envMap=cubeRT?cubeRT.texture:null;
+      if(cubeRT)m.envMapIntensity=m.userData.__reflI||1.3;
+      m.needsUpdate=true;
+    });
+  }
+  function updateCube(){
+    var q=Q[QUALITY];
+    if(!cubeCam||!q.cubeEvery)return;
+    cubeFrame++;
+    var model=currentCar(),pos=model.root.position;
+    var moved=pos.distanceTo(cubeLastPos);
+    if(cubeFrame%q.cubeEvery!==0&&moved<10)return;
+    if(moved<2&&cubeFrame%30!==0)return;
+    cubeLastPos.copy(pos);
+    collectReflMats();
+    reflMats.forEach(function(m){
+      if(m.envMap!==cubeRT.texture){m.envMap=cubeRT.texture;
+        m.envMapIntensity=m.userData.__reflI||1.3;m.needsUpdate=true;}
+    });
+    cubeCam.position.set(pos.x,pos.y+1.05,pos.z);
+    var wasRoot=model.root.visible,wasDust=dust.visible,
+        wasShafts=shafts.visible,wasSun=sunSprite.visible,wasSmoke=smoke.visible;
+    model.root.visible=false;dust.visible=false;shafts.visible=false;
+    sunSprite.visible=false;smoke.visible=false;
+    cubeCam.update(renderer,scene);
+    model.root.visible=wasRoot;dust.visible=wasDust;shafts.visible=wasShafts;
+    sunSprite.visible=wasSun;smoke.visible=wasSmoke;
+    renderer.shadowMap.needsUpdate=true;
+  }
+  /* --- volumetric tire smoke (approximation): a soft-particle pool
+     of thick billowing puffs from the rear tyres when they slip or
+     spin up on launch. Sun-lit shading: warm bright tops by day,
+     cool dim at night. Not a true volume renderer. --- */
+  var SMOKE_MAX=320,smokeMax=190,smokeHead=0,smokeEmitAcc=0;
+  var smokePos=new Float32Array(SMOKE_MAX*3),smokeVel=new Float32Array(SMOKE_MAX*3);
+  var smokeLife=new Float32Array(SMOKE_MAX),smokeAge=new Float32Array(SMOKE_MAX);
+  var smokeSize=new Float32Array(SMOKE_MAX),smokeAlpha=new Float32Array(SMOKE_MAX);
+  var smokeShade=new Float32Array(SMOKE_MAX),smokeSeed=new Float32Array(SMOKE_MAX);
+  for(var ski=0;ski<SMOKE_MAX;ski++){smokePos[ski*3+1]=-80;smokeSeed[ski]=Math.random();}
+  var smokeGeo=new THREE.BufferGeometry();
+  smokeGeo.setAttribute('position',new THREE.BufferAttribute(smokePos,3));
+  smokeGeo.setAttribute('aSize',new THREE.BufferAttribute(smokeSize,1));
+  smokeGeo.setAttribute('aAlpha',new THREE.BufferAttribute(smokeAlpha,1));
+  smokeGeo.setAttribute('aShade',new THREE.BufferAttribute(smokeShade,1));
+  smokeGeo.setAttribute('aSeed',new THREE.BufferAttribute(smokeSeed,1));
+  var smokeMat=new THREE.ShaderMaterial({
+    transparent:true,depthWrite:false,depthTest:true,
+    uniforms:{uScale:{value:900},uSun:{value:1}},
+    vertexShader:[
+      'attribute float aSize;attribute float aAlpha;',
+      'attribute float aShade;attribute float aSeed;',
+      'uniform float uScale;varying float vA;varying float vS;varying float vSeed;',
+      'void main(){vA=aAlpha;vS=aShade;vSeed=aSeed;',
+      ' vec4 mv=modelViewMatrix*vec4(position,1.0);',
+      ' gl_PointSize=clamp(aSize*uScale/max(1.0,-mv.z),2.0,460.0);',
+      ' gl_Position=projectionMatrix*mv;}'].join('\n'),
+    fragmentShader:[
+      'uniform float uSun;varying float vA;varying float vS;varying float vSeed;',
+      'float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}',
+      'void main(){',
+      ' vec2 pc=gl_PointCoord-0.5;float d=length(pc)*2.0;',
+      ' float n=hash(floor(gl_PointCoord*7.0)+vSeed*91.0)*0.35',
+      '        +hash(floor(gl_PointCoord*15.0)+vSeed*47.0)*0.2;',
+      ' float a=smoothstep(1.0,0.15,d+n)*vA;',
+      ' if(a<0.004)discard;',
+      ' vec3 shadowCol=vec3(0.30,0.33,0.39);',
+      ' vec3 sunCol=vec3(1.05,1.0,0.93);',
+      ' vec3 col=mix(shadowCol,sunCol,clamp(vS,0.0,1.0))*uSun;',
+      ' gl_FragColor=vec4(col,a);}'].join('\n')});
+  var smoke=new THREE.Points(smokeGeo,smokeMat);
+  smoke.frustumCulled=false;smoke.renderOrder=15;scene.add(smoke);
+  function emitSmoke(x,y,z,vx,vy,vz,shade){
+    var i=smokeHead;smokeHead=(smokeHead+1)%smokeMax;
+    smokePos[i*3]=x;smokePos[i*3+1]=y;smokePos[i*3+2]=z;
+    smokeVel[i*3]=vx;smokeVel[i*3+1]=vy;smokeVel[i*3+2]=vz;
+    smokeAge[i]=0;smokeLife[i]=1.1+Math.random()*1.3;
+    smokeShade[i]=shade;
+  }
+  function updateSmoke(dt){
+    var model=currentCar(),pos=model.root.position;
+    var heading=sampleAt(clamp(state.s,0,TOTAL-0.001)).h-state.psi;
+    var f=dirOf(heading),r=rightOf(heading);
+    var burnout=input.gas&&state.gear===1&&state.v<9&&state.rpm>3600&&!state.prestart;
+    var slipAmt=clamp((state.slip-0.1)*2.4,0,1)+(burnout?0.85:0);
+    if(slipAmt>0.03&&!state.paused){
+      smokeEmitAcc+=dt*(26+150*slipAmt)*(smokeMax/190);
+      while(smokeEmitAcc>=1){
+        smokeEmitAcc-=1;
+        var side=Math.random()<0.5?-0.82:0.82;
+        var back=1.45+Math.random()*0.3;
+        emitSmoke(
+          pos.x-f.x*back+r.x*side+(Math.random()-0.5)*0.3,
+          pos.y+0.28+Math.random()*0.2,
+          pos.z-f.z*back+r.z*side+(Math.random()-0.5)*0.3,
+          -f.x*(1.5+Math.abs(state.v)*0.22)+(Math.random()-0.5)*1.6+r.x*state.psi*3,
+          0.9+Math.random()*1.7,
+          -f.z*(1.5+Math.abs(state.v)*0.22)+(Math.random()-0.5)*1.6+r.z*state.psi*3,
+          state.night?0.15+Math.random()*0.2:0.55+Math.random()*0.45);
+      }
+    }
+    for(var i=0;i<SMOKE_MAX;i++){
+      if(smokeLife[i]<=0){smokeAlpha[i]=0;continue;}
+      smokeAge[i]+=dt;
+      if(smokeAge[i]>=smokeLife[i]){smokeLife[i]=0;smokeAlpha[i]=0;smokePos[i*3+1]=-80;continue;}
+      var t=smokeAge[i]/smokeLife[i];
+      smokeVel[i*3]*=(1-0.9*dt);smokeVel[i*3+2]*=(1-0.9*dt);
+      smokeVel[i*3+1]+=dt*0.55; /* hot smoke keeps rising */
+      smokePos[i*3]+=smokeVel[i*3]*dt;
+      smokePos[i*3+1]+=smokeVel[i*3+1]*dt;
+      smokePos[i*3+2]+=smokeVel[i*3+2]*dt;
+      smokeSize[i]=0.7+t*3.4;                 /* thick billow growth */
+      smokeAlpha[i]=0.52*Math.sin(Math.PI*Math.min(1,t*1.12));
+    }
+    smokeGeo.attributes.position.needsUpdate=true;
+    smokeGeo.attributes.aSize.needsUpdate=true;
+    smokeGeo.attributes.aAlpha.needsUpdate=true;
+    smokeGeo.attributes.aShade.needsUpdate=true;
+  }
+  /* --- composer: radial motion blur + color grade + heat haze (HIGH/ULTRA) --- */
   var composer=null,gradePass=null;
   try{
     composer=new THREE.EffectComposer(renderer);
     composer.addPass(new THREE.RenderPass(scene,camera));
     gradePass=new THREE.ShaderPass({
-      uniforms:{tDiffuse:{value:null},uSpeed:{value:0},uTime:{value:0},
+      uniforms:{tDiffuse:{value:null},uSpeed:{value:0},uTime:{value:0},uExhaustUv:{value:new THREE.Vector2(0.5,0.35)},uHaze:{value:0},uAspect:{value:1.7},
         uGrain:{value:0.012},uNight:{value:0}},
       vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
       fragmentShader:[
         'uniform sampler2D tDiffuse;uniform float uSpeed;uniform float uTime;',
-        'uniform float uGrain;uniform float uNight;varying vec2 vUv;',
+        'uniform float uGrain;uniform float uNight;uniform vec2 uExhaustUv;',
+        'uniform float uHaze;uniform float uAspect;varying vec2 vUv;',
         'float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}',
         'void main(){',
         ' vec2 d=vUv-0.5;float r=length(d);',
+        /* heat haze: air wobbles in a rising plume behind the exhaust */
+        ' vec2 euv=vUv-uExhaustUv;euv.x*=uAspect;',
+        ' float plume=smoothstep(0.24,0.0,length(euv*vec2(1.0,0.55)))',
+        '            *smoothstep(-0.06,0.10,vUv.y-uExhaustUv.y+0.06);',
+        ' float wob=sin(vUv.y*230.0-uTime*95.0+sin(vUv.x*150.0+uTime*38.0)*2.2);',
+        ' vec2 huv=vUv+vec2(wob,0.35*sin(vUv.x*190.0-uTime*75.0))*0.0065*uHaze*plume;',
         ' vec3 col=vec3(0.0);float tot=0.0;',
         ' for(int i=0;i<8;i++){float t=float(i)/7.0;',
         '   float w=1.0-t*0.6;',
-        '   col+=texture2D(tDiffuse,vUv-d*uSpeed*t).rgb*w;tot+=w;}',
+        '   col+=texture2D(tDiffuse,huv-d*uSpeed*t).rgb*w;tot+=w;}',
         ' col/=tot;',
         /* chromatic aberration at the edges, grows with speed */
         ' float ca=(0.0015+uSpeed*0.02)*r*r*4.0;',
-        ' col.r=mix(col.r,texture2D(tDiffuse,vUv+d*ca).r,0.6);',
-        ' col.b=mix(col.b,texture2D(tDiffuse,vUv-d*ca).b,0.6);',
+        ' col.r=mix(col.r,texture2D(tDiffuse,huv+d*ca).r,0.6);',
+        ' col.b=mix(col.b,texture2D(tDiffuse,huv-d*ca).b,0.6);',
         /* color grade: warm highlights, teal shadows, saturation, contrast */
         ' float lum=dot(col,vec3(0.299,0.587,0.114));',
         ' col=mix(vec3(lum),col,1.14);',
@@ -1662,6 +1897,10 @@ var GFX=(function(){
     /* MEDIUM grade via CSS filter on the canvas only (no composer cost) */
     renderer.domElement.style.filter=useComposer?'':'saturate(1.14) contrast(1.06)';
     sun.shadow.radius=name==='ULTRA'?6:(name==='HIGH'?4:2);
+    smokeMax=q.smoke;smokeHead=smokeHead%smokeMax;
+    pomShaders.forEach(function(sh){
+      sh.uniforms.uPomScale.value=q.pom;sh.uniforms.uPomSteps.value=q.pomSteps;});
+    setCube(q.cube);
     renderer.shadowMap.needsUpdate=true;
   }
   function applyNight(night){
@@ -1670,6 +1909,7 @@ var GFX=(function(){
     sunSprite.material.opacity=night?0.5:0.85;
     sunSprite.scale.set(night?700:1500,night?700:1500,1);
     dust.material.opacity=night?0.14:0.4;
+    smokeMat.uniforms.uSun.value=night?0.32:1;
     if(gradePass)gradePass.uniforms.uNight.value=night?1:0;
     applyQ(QUALITY);
   }
@@ -1699,6 +1939,21 @@ var GFX=(function(){
       });
       shaftMat.opacity=0.07+0.05*smooth(0,120,kmh);
     }
+    updateSmoke(dt);
+    /* heat haze follows the exhaust tip on screen; strongest on pops */
+    if(gradePass){
+      var model2=currentCar(),pos2=model2.root.position;
+      var heading2=sampleAt(clamp(state.s,0,TOTAL-0.001)).h-state.psi;
+      var f2=dirOf(heading2);
+      var ex=new THREE.Vector3(pos2.x-f2.x*3.1,pos2.y+0.4,pos2.z-f2.z*3.1);
+      ex.project(camera);
+      var onScreen=ex.z<1&&ex.x>-1.2&&ex.x<1.2&&ex.y>-1.2&&ex.y<1.2;
+      gradePass.uniforms.uExhaustUv.value.set(ex.x*0.5+0.5,ex.y*0.5+0.5);
+      var flameHeat=(typeof flameT!=='undefined'&&flameT>0)?clamp(flameLen,0,1.3):0;
+      var revHeat=(input.gas&&state.rpm>4500)?0.35:0.12;
+      gradePass.uniforms.uHaze.value=onScreen?(Q[QUALITY].haze*(revHeat+flameHeat)):0;
+      gradePass.uniforms.uAspect.value=window.innerWidth/Math.max(1,window.innerHeight);
+    }
     /* SSS sun direction in view space */
     if(sssShaders.length){
       _camDir.copy(_sunDir).transformDirection(camera.matrixWorldInverse);
@@ -1709,6 +1964,8 @@ var GFX=(function(){
     }
   }
   function render(){
+    updateCube();
+    smokeMat.uniforms.uScale.value=window.innerHeight*pixelRatio*0.9;
     if(useComposer){
       var w=window.innerWidth,h=window.innerHeight;
       if(w!==lastW||h!==lastH){lastW=w;lastH=h;composer.setPixelRatio(pixelRatio);composer.setSize(w,h);}
@@ -1717,7 +1974,7 @@ var GFX=(function(){
   }
   applyQ(QUALITY);
   window.__gfx={applyQ:applyQ,applyNight:applyNight,update:update,render:render,
-    maps:Object.keys(MAPS),composer:function(){return useComposer;}};
+    maps:Object.keys(MAPS),composer:function(){return useComposer;},cube:function(){return cubeSize;},smoke:function(){return smokeMax;},pom:function(){return pomShaders.length;}};
   return window.__gfx;
 })();
 
