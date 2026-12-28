@@ -1,4 +1,7 @@
-('customReset').addEventListener('click',function(){
+is.value)/100;
+  applyLayout(customSel.id);
+});
+$('customReset').addEventListener('click',function(){
   CUSTOM.forEach(function(c){layout[c.id]={x:0,y:0,scale:1};applyLayout(c.id);});
   selectCustom(customSel);
 });
@@ -261,7 +264,7 @@ var PERF=(function(){
     while(tufts.length<2600&&guard++<16000){
       var s=30+rnd()*(TOTAL-60);
       if(s>3220&&s<4280)continue;
-      var side=rnd()<0.6?1:-1,lat=side*(8.6+rnd()*26);
+      var side=rnd()<0.6?1:-1,lat=side*(18.2+rnd()*26);
       var p=placeAt(s,lat),gy=terrainHeight(p.x,p.z);
       if(gy<3||gy<p.y-14||gy>p.y+34)continue;
       var dry=desertFactor(s)>0.45;
@@ -1131,7 +1134,7 @@ var EXTREME=(function(){
       var s=140+rr()*(TOTAL-280);
       if(s>3150&&s<4350)continue;                 /* no walkers on bridge */
       var side=rr()<0.5?1:-1;
-      var lat=side*(8.4+rr()*2.4);
+      var lat=side*(18.6+rr()*2.4);
       var p=placeAt(s,lat),gy=terrainHeight(p.x,p.z);
       if(Math.abs(gy-p.y)>7)continue;
       var person=makePerson({});
@@ -1167,7 +1170,7 @@ var EXTREME=(function(){
       if(desertFactor(s)>0.4)continue;
       if(s>3220&&s<4280)continue;
       var side=rr()<0.7?1:-1;
-      var lat=side*(11.5+rr()*(side>0?46:30));
+      var lat=side*(19.5+rr()*(side>0?46:30));
       var p=placeAt(s,lat),gy=terrainHeight(p.x,p.z);
       if(gy<3.5||gy<p.y-24||gy>p.y+70)continue;
       spots.push({x:p.x,y:gy,z:p.z,s:s,sc:0.85+rr()*1.15,yaw:rr()*6.283});
@@ -1348,7 +1351,7 @@ var EXTREME=(function(){
     while(parked.length<8&&guard++<300){
       var s=260+rr()*(TOTAL-520);
       if(s>3220&&s<4280)continue;
-      var side=rr()<0.5?1:-1,lat=side*(7.6+rr()*1.6);
+      var side=rr()<0.5?1:-1,lat=side*(18.4+rr()*1.6);
       var p=placeAt(s,lat),gy=terrainHeight(p.x,p.z);
       if(Math.abs(gy-p.y)>6)continue;
       var bk=makeBike(BIKE_COLORS[Math.floor(rr()*BIKE_COLORS.length)]);
@@ -1537,7 +1540,7 @@ var EXTREME=(function(){
       bk.b.root.visible=vis;
       if(!vis)return;
       var half=roadHalfAt(bk.s);
-      bk.lat=(bk.dir>0?-1:1)*Math.min(4.35,half-1.15);
+      bk.lat=(bk.dir>0?-1:1)*(half-0.95); /* outer edge of lane 4 */
       var c=sampleAt(clamp(bk.s,0,TOTAL-0.001)),r=rightOf(c.h);
       var grade=(sampleAt(clamp(bk.s+3,0,TOTAL-0.001)).y-
                  sampleAt(clamp(bk.s-3,0,TOTAL-0.001)).y)/6;
@@ -1618,7 +1621,7 @@ function frame(now){
     if(!state.prestart){
       var zone=bridgeFactor(state.s)>0.5?'bridge':biomeName(state.s);
       if(frame._zone&&frame._zone!==zone){
-        if(zone==='bridge')showToast('🌉 4-lane bridge','Over the gorge — back to 2 lanes after',2400);
+        if(zone==='bridge')showToast('🌉 8-lane bridge','4 + 4 lanes over the gorge',2400);
         else if(zone==='Desert')showToast('🏜 Desert','10 km crossed — desert area now',2400);
         else if(zone==='Summer mountains')showToast('⛰ Summer mountains','20 km crossed — summer hill area',2400);
         else if(zone==='Valley')showToast('🌿 Valley','',1800);

@@ -1,5 +1,4 @@
-riends-race mode the 9 model cars
-   become the visible rival/friend grid and every leg ends at 5 km. */
+d grid and every leg ends at 5 km. */
 var trafficConeMat=new THREE.MeshBasicMaterial({color:0xffe2ae,transparent:true,opacity:0,
   blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,fog:false});
 var containerTex=canvasTex(256,128,function(g,w,h){
@@ -217,15 +216,20 @@ addVehicle(buildTruck(false,0x2a6a4a),'smallTruck',-1,-1,52);
 addVehicle(buildTruck(true,0xc23a1e),'bigTruck',-1,1,50);
 addVehicle(buildTruck(true,0x24508c),'bigTruck',-1,-1,48);
 function laneLatFor(v){
-  var half=roadHalfAt(v.s);
-  var base=(v.outer&&half>8.6)?8.25:2.75;
-  return (v.dir>0?-1:1)*base; /* keep-left: same way left, oncoming right */
+  var idx=(typeof v.laneIdx==='number')?v.laneIdx:(v.outer?1:0);
+  return (v.dir>0?-1:1)*laneCentre(idx); /* keep-left: same way left, oncoming right */
 }
 function spawnVehicle(v,aheadMin,aheadMax){
   var ahead=aheadMin+Math.random()*(aheadMax-aheadMin);
   var baseS=(typeof state!=='undefined'&&state)?state.s:20;
   v.s=((baseS+ahead)%TOTAL+TOTAL)%TOTAL;
   v.outer=Math.random()<0.4;
+  /* spread traffic over all 4 lanes; trucks stay in the two slow lanes */
+  if(v.kind==='bigTruck'||v.kind==='smallTruck')
+    v.laneIdx=Math.random()<0.72?0:1;
+  else{var lr=Math.random();
+    v.laneIdx=lr<0.34?0:(lr<0.62?1:(lr<0.84?2:3));}
+  v.outer=v.laneIdx>0;
   v.lat=laneLatFor(v);
   v.speed=v.cruise*(0.85+Math.random()*0.3);
   v.cooldown=0;v.shake=0;v.damage=0;v.yaw=0;
@@ -372,18 +376,17 @@ function updateRacer(v,dt){
   var target=top;
   var kAhead=Math.abs(curvatureAt(((v.s+70)%TOTAL+TOTAL)%TOTAL));
   if(kAhead>0.001)target=Math.min(target,Math.sqrt(8.2/kAhead));
-  /* lane choice: overtake slower traffic/player, respect oncoming */
-  var lane=-2.75;
+  /* lane choice: 4 same-direction lanes, move out to overtake */
+  var lane=-laneCentre(0);
   var ob=obstacleAhead(v,46,lane);
   if(ob&&ob.speed<v.speed-2){
-    var oncomingClear=!obstacleAhead(v,120,2.75)||
-      traffic.every(function(o){return o.dir>0||Math.abs(o.lat-2.75)>1.9||
-        wrapDs(o.s,v.s)<0||wrapDs(o.s,v.s)>130;});
-    if(oncomingClear&&roadHalfAt(v.s)<8.6)lane=2.75;
-    else if(roadHalfAt(v.s)>8.6)lane=-8.25;
-    else target=Math.min(target,Math.max(0,ob.speed*0.96));
+    var moved=false;
+    for(var li=1;li<LANES_PER_DIR;li++){
+      var cand=-laneCentre(li);
+      if(!obstacleAhead(v,58,cand)){lane=cand;moved=true;break;}
+    }
+    if(!moved)target=Math.min(target,Math.max(0,ob.speed*0.96));
   }
-  if(roadHalfAt(v.s)>8.6&&lane===-2.75&&ob)lane=-8.25;
   v.lat+=(lane-v.lat)*Math.min(1,dt*1.35);
   v.speed+=clamp(target-v.speed,-10*dt,(4.6*spec.power)*dt);
   v.s=((v.s+v.speed*dt)%TOTAL+TOTAL)%TOTAL;
@@ -392,7 +395,7 @@ function updateRacer(v,dt){
 }
 function gridStart(atS){
   state.s=((atS%TOTAL)+TOTAL)%TOTAL;
-  state.lat=-2.6;state.psi=0;state.v=0;state.wheelDeg=0;
+  state.lat=-laneCentre(0);state.psi=0;state.v=0;state.wheelDeg=0;
   state.gear=1;state.rpm=900;state.freeRpm=900;
   state.legDist=0;state.legTime=0;state.finished=false;state.finishedLeg=false;
   state.countdown=3.2;state._countShown=4;
@@ -402,7 +405,7 @@ function gridStart(atS){
       var row=Math.floor((idx+1)/2); /* idx0 beside player, rest in rows behind */
       v.dir=1;v.speed=0;v.legDist=0;v.cooldown=0;
       v.s=((state.s-row*9.5)%TOTAL+TOTAL)%TOTAL;
-      v.lat=(idx%2===0)?2.6:-2.6;
+      v.lat=-laneCentre(idx%LANES_PER_DIR);v.laneIdx=idx%LANES_PER_DIR;
       v.root.visible=true;
     }else{
       spawnVehicle(v,260+idx*55,420+idx*55);
@@ -549,7 +552,7 @@ function updateSpray(dt){
    Body roll is capped near 2° and camera tilt is only a slight lean. */
 var GEAR_MAX_KMH=[0,58,96,138,186,238,300]; /* index 0 = N neutral, then 1-6 at redline */
 var GEAR_PULL=[0,8.6,6.4,4.8,3.6,2.7,2.0];  /* m/s^2 at peak torque */
-var state={s:20,lat:-1.8,psi:0,v:0,wheelDeg:0,gear:1,rpm:900,freeRpm:900,
+var state={s:20,lat:-1.875,psi:0,v:0,wheelDeg:0,gear:1,rpm:900,freeRpm:900,
   boost:-0.55,boostThr:0,launch:0,
   latAccel:0,longAccel:0,slip:0,bounce:0,time:0,topSpeed:0,
   started:false,finished:false,prestart:true,camMode:0,sound:true,mode:2,
@@ -644,7 +647,7 @@ function flashGear(){
   $('gearBig').style.color='#ff5a3c';
 }
 function resetCar(){
-  state.s=20;state.lat=-1.8;state.psi=0;state.v=0;state.wheelDeg=0;
+  state.s=20;state.lat=-1.875;state.psi=0;state.v=0;state.wheelDeg=0;
   state.gear=1;state.rpm=900;state.freeRpm=900;state.boost=-0.55;
   state.boostThr=0;state.launch=0;state.latAccel=0;state.longAccel=0;
   state.time=0;state.topSpeed=0;state.finished=false;state.started=false;
@@ -1568,7 +1571,7 @@ function updateDash(force){
     var legTxt=state.raceMode
       ?' · Leg '+state.leg+' <b>'+Math.min(5,state.legDist/1000).toFixed(2)+' / 5 km</b>'
       :' · infinity';
-    var tripHtml=biomeName(state.s)+(bridgeFactor(state.s)>0.4?' · 🌉 4-lane bridge':'')+
+    var tripHtml=biomeName(state.s)+(bridgeFactor(state.s)>0.4?' · 🌉 8-lane bridge':'')+
       ' · <b>'+(state.odo/1000).toFixed(1)+' km</b>'+legTxt;
     if(trip._h!==tripHtml){trip._h=tripHtml;trip.innerHTML=tripHtml;}
   }
@@ -1729,7 +1732,4 @@ CUSTOM.forEach(function(c){
   });
 })();
 $('customSize').addEventListener('input',function(){
-  layout[customSel.id].scale=Number(this.value)/100;
-  applyLayout(customSel.id);
-});
-$
+  layout[customSel.id].scale=Number(th
