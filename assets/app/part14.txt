@@ -1,4 +1,9 @@
-(customSel);
+.value)/100;
+  applyLayout(customSel.id);
+});
+$('customReset').addEventListener('click',function(){
+  CUSTOM.forEach(function(c){layout[c.id]={x:0,y:0,scale:1};applyLayout(c.id);});
+  selectCustom(customSel);
 });
 $('menuCustomizeBtn').addEventListener('click',function(){
   $('sideMenu').classList.remove('open');
@@ -445,7 +450,7 @@ var PERF=(function(){
 })();
 
 var GFX=(function(){
-  var Q={MEDIUM:{dust:0,shafts:false,composer:false,grain:0,env:0.5,cube:0,cubeEvery:0,smoke:90,pom:0.014,pomSteps:8,haze:0},
+  var Q={MEDIUM:{dust:350,shafts:true,composer:false,grain:0,env:0.5,cube:0,cubeEvery:0,smoke:90,pom:0.014,pomSteps:8,haze:0},
          HIGH:{dust:650,shafts:true,composer:true,grain:0.012,env:0.75,cube:128,cubeEvery:10,smoke:190,pom:0.026,pomSteps:12,haze:1},
          ULTRA:{dust:1300,shafts:true,composer:true,grain:0.025,env:0.95,cube:256,cubeEvery:5,smoke:320,pom:0.04,pomSteps:16,haze:1.35},
          EXTREME:{dust:2200,shafts:true,composer:true,grain:0.032,env:1.1,cube:256,cubeEvery:3,smoke:460,pom:0.052,pomSteps:20,haze:1.6}};
@@ -609,9 +614,9 @@ var GFX=(function(){
       var p=mapsFor(m);
       if(p&&o.geometry&&o.geometry.attributes&&o.geometry.attributes.uv){
         if(!m.normalMap){m.normalMap=p.normal;
-          m.normalScale=new THREE.Vector2(p===MAPS.asphalt?0.16:0.75,p===MAPS.asphalt?0.16:0.75);}
+          m.normalScale=new THREE.Vector2(p===MAPS.asphalt?0.30:0.75,p===MAPS.asphalt?0.30:0.75);}
         if(!m.roughnessMap)m.roughnessMap=p.rough;
-        if(!m.aoMap){m.aoMap=p.ao;m.aoMapIntensity=(p===MAPS.asphalt?0.22:0.85);}
+        if(!m.aoMap){m.aoMap=p.ao;m.aoMapIntensity=(p===MAPS.asphalt?0.34:0.85);}
       }
       if(m.map===wetTex||m.map===seaTex||m.roughness<0.2)m.envMapIntensity=1.5;
       else if(m.transparent&&m.opacity<0.4)m.envMapIntensity=1.6; /* glass */
@@ -688,7 +693,7 @@ var GFX=(function(){
   var sunSprite=new THREE.Sprite(new THREE.SpriteMaterial({
     map:new THREE.CanvasTexture(dustCanvas),color:0xfff0c8,transparent:true,opacity:0.85,
     depthWrite:false,depthTest:false,fog:false,blending:THREE.AdditiveBlending}));
-  sunSprite.scale.set(1500,1500,1);sunSprite.renderOrder=-9;scene.add(sunSprite);
+  sunSprite.scale.set(1950,1950,1);sunSprite.renderOrder=-9;scene.add(sunSprite);
   var shaftCanvas=document.createElement('canvas');shaftCanvas.width=64;shaftCanvas.height=256;
   (function(){var g=shaftCanvas.getContext('2d');
     var lg=g.createLinearGradient(0,0,64,0);
@@ -702,8 +707,8 @@ var GFX=(function(){
     transparent:true,opacity:0.10,depthWrite:false,side:THREE.DoubleSide,
     fog:false,blending:THREE.AdditiveBlending});
   var shafts=new THREE.Group();
-  for(var si=0;si<7;si++){
-    var sh=new THREE.Mesh(new THREE.PlaneGeometry(10+si*3,120),shaftMat);
+  for(var si=0;si<11;si++){
+    var sh=new THREE.Mesh(new THREE.PlaneGeometry(12+si*3.5,150),shaftMat);
     sh.rotation.z=0.42;sh.renderOrder=5;shafts.add(sh);
   }
   scene.add(shafts);
@@ -929,8 +934,8 @@ var GFX=(function(){
   function applyNight(night){
     scene.environment=night?envNight:envDay;
     sunSprite.material.color.set(night?0xbdd2f2:0xfff0c8);
-    sunSprite.material.opacity=night?0.5:0.85;
-    sunSprite.scale.set(night?700:1500,night?700:1500,1);
+    sunSprite.material.opacity=night?0.5:0.95;
+    sunSprite.scale.set(night?700:1950,night?700:1950,1);
     dust.material.opacity=night?0.14:0.4;
     smokeMat.uniforms.uSun.value=night?0.32:1;
     if(gradePass)gradePass.uniforms.uNight.value=night?1:0;
@@ -955,12 +960,12 @@ var GFX=(function(){
     if(shafts.visible){
       var c=sampleAt(clamp(state.s,0,TOTAL-0.001)),r=rightOf(c.h);
       shafts.children.forEach(function(sh,k){
-        var ahead=35+k*22,lat=(k%3-1)*16;
+        var ahead=30+k*18,lat=(k%5-2)*13;
         var cc=sampleAt(clamp(state.s+ahead,0,TOTAL-0.001));
         sh.position.set(cc.x+r.x*lat,cc.y+34,cc.z+r.z*lat);
         sh.rotation.y=c.h+Math.PI;
       });
-      shaftMat.opacity=0.07+0.05*smooth(0,120,kmh);
+      shaftMat.opacity=0.15+0.09*smooth(0,120,kmh);
     }
     updateSmoke(dt);
     /* heat haze follows the exhaust tip on screen; strongest on pops */

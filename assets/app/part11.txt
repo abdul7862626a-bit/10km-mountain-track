@@ -693,19 +693,20 @@ var asphaltTex=canvasTex(2048,512,function(g,w,h){
      NO cracks / potholes / stains / tyre-wear bands. Crisp paint:
      edge lines, 3 dashed dividers per side (4 m dash / 6 m gap at the
      10 m texture repeat), double-yellow centre. */
-  g.fillStyle='#3b4046';g.fillRect(0,0,w,h);
-  /* very subtle fine aggregate only — low contrast, no blotches */
-  speckle(g,w,h,15000,['#40464d','#363b41','#434a51','#393f45'],1,2);
-  speckle(g,w,h,2600,['rgba(210,216,220,0.10)','rgba(20,23,26,0.12)'],1,1.6);
+  g.fillStyle='#33383f';g.fillRect(0,0,w,h);
+  /* rich fresh aggregate: fine stone grain, still clean, no cracks/stains */
+  speckle(g,w,h,34000,['#3d434b','#2e333a','#454c55','#383e46','#4b525b'],1,2.4);
+  speckle(g,w,h,7000,['rgba(225,232,238,0.16)','rgba(15,18,21,0.18)','rgba(255,240,205,0.07)'],1,1.8);
+  speckle(g,w,h,2200,['rgba(200,208,216,0.22)'],1.6,2.8);
   /* crisp edge lines, inset from the road edge */
-  g.fillStyle='#f5f3ea';
-  g.fillRect(30,0,16,h);g.fillRect(w-46,0,16,h);
+  g.fillStyle='#fffdf2';
+  g.fillRect(28,0,20,h);g.fillRect(w-48,0,20,h);
   /* dashed lane dividers: one clean dash per repeat */
   [0.125,0.25,0.375,0.625,0.75,0.875].forEach(function(u){
-    g.fillRect(w*u-7,0,14,h*0.40);});
+    g.fillRect(w*u-9,0,18,h*0.42);});
   /* double-yellow centre divider */
-  g.fillStyle='#f0c93e';
-  g.fillRect(w/2-21,0,15,h);g.fillRect(w/2+6,0,15,h);
+  g.fillStyle='#ffd23e';
+  g.fillRect(w/2-24,0,18,h);g.fillRect(w/2+6,0,18,h);
 });
 var groundTex=canvasTex(256,256,function(g,w,h){
   g.fillStyle='#cfc9b8';g.fillRect(0,0,w,h);
@@ -724,13 +725,14 @@ var groundTex=canvasTex(256,256,function(g,w,h){
   }
 });
 var asphalt4Tex=canvasTex(1024,512,function(g,w,h){
-  g.fillStyle='#3b4046';g.fillRect(0,0,w,h);
-  speckle(g,w,h,8000,['#40464d','#363b41','#434a51'],1,2);
-  g.fillStyle='#f5f3ea';
-  g.fillRect(24,0,13,h);g.fillRect(w-37,0,13,h);
-  [0.25,0.75].forEach(function(u){g.fillRect(w*u-6,0,12,h*0.40);});
-  g.fillStyle='#f0c93e';
-  g.fillRect(w/2-17,0,12,h);g.fillRect(w/2+5,0,12,h);
+  g.fillStyle='#33383f';g.fillRect(0,0,w,h);
+  speckle(g,w,h,18000,['#3d434b','#2e333a','#454c55','#383e46'],1,2.4);
+  speckle(g,w,h,3600,['rgba(225,232,238,0.16)','rgba(15,18,21,0.18)'],1,1.8);
+  g.fillStyle='#fffdf2';
+  g.fillRect(22,0,16,h);g.fillRect(w-38,0,16,h);
+  [0.25,0.75].forEach(function(u){g.fillRect(w*u-8,0,16,h*0.42);});
+  g.fillStyle='#ffd23e';
+  g.fillRect(w/2-20,0,15,h);g.fillRect(w/2+5,0,15,h);
 });
 var rumbleTex=canvasTex(64,64,function(g,w,h){
   g.fillStyle='#c62f24';g.fillRect(0,0,w,h/2);
@@ -804,9 +806,4 @@ var steelTex=canvasTex(128,64,function(g,w,h){
   g.fillStyle='rgba(60,68,74,0.85)';g.fillRect(0,h*0.46,w,3);
   speckle(g,w,h,260,['rgba(90,70,50,0.35)','rgba(255,255,255,0.3)'],1,2.4);
   g.fillStyle='#4c565e';
-  [14,64,114].forEach(function(x){g.beginPath();g.arc(x,h/2,4,0,Math.PI*2);g.fill();});
-});
-var seaTex=canvasTex(256,256,function(g,w,h){
-  g.fillStyle='#1d5d7d';g.fillRect(0,0,w,h);
-  for(var k=0;k<240;k++){
-    g.strokeStyle='rgba(190,
+  [14,64,114].forEach(function(x){g.begin

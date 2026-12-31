@@ -1,4 +1,9 @@
-225,240,'+(0.05+rnd()*0.16)+')';
+Path();g.arc(x,h/2,4,0,Math.PI*2);g.fill();});
+});
+var seaTex=canvasTex(256,256,function(g,w,h){
+  g.fillStyle='#1d5d7d';g.fillRect(0,0,w,h);
+  for(var k=0;k<240;k++){
+    g.strokeStyle='rgba(190,225,240,'+(0.05+rnd()*0.16)+')';
     g.lineWidth=1+rnd()*1.6;
     var x=rnd()*w,y=rnd()*h,len=14+rnd()*46;
     g.beginPath();g.moveTo(x,y);g.lineTo(x+len,y+(rnd()-0.5)*4);g.stroke();
@@ -1636,6 +1641,4 @@ function selectCar(idx){
    old-model cars, generic cars, small trucks and big trucks — built here,
    driving both ways, collisions on. In friends-race mode the 9 model cars
    become the visible rival/friend grid and every leg ends at 5 km. */
-var trafficConeMat=new THREE.MeshBasicMaterial({color:0xffe2ae,transparent:true,opacity:0,
-  blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,fog:false});
-var containerTex=canvasTex(256,128
+var trafficCone
